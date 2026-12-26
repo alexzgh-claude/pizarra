@@ -146,3 +146,4 @@ fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOSt
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
 console.log(`${partidos.length} partidos`);
 try{await import('./jugadores.mjs')}catch(e){console.log('Sin datos de jugadores',e.message)}
+await import('./cuotas.mjs');
