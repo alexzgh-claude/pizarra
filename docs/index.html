@@ -51,9 +51,9 @@ function lineas(a,b){
 // Top 1: la opción con cuota real y mayor valor estimado
 // Probabilidad de superar una línea x,5 con un total esperado L (Poisson)
 const masDe=(L,linea)=>{let t=Math.exp(-L),s=t;for(let i=1;i<=Math.floor(linea);i++){t*=L/i;s+=t}return 1-s};
-function extras(p){
+function extras(p,lista){
   const a=per(p.local.est),b=per(p.visitante.est),out=[];
-  for(const x of p.extra||[]){
+  for(const x of lista||[]){
     if(x.g==='btts'){const pr=x.tipo==='yes'?p.btts:100-p.btts;out.push(['Ambos marcan: '+(x.tipo==='yes'?'sí':'no'),pr,x.cuota]);continue}
     if(x.linea%1!==.5||(x.g==='gf'&&x.linea===2.5)||(x.tipo!=='over'&&x.tipo!=='under'))continue;
     let L=p.xg[0]+p.xg[1];
@@ -63,12 +63,15 @@ function extras(p){
   }
   return out;
 }
-function top1(p){
-  const c=p.cuotas||{};
-  const o=[['Gana '+p.local.nombre,p.p[0],c[1]],['Empate',p.p[1],c.X],['Gana '+p.visitante.nombre,p.p[2],c[2]],['Más de 2,5 goles',p.o25,c.mas],['Menos de 2,5 goles',100-p.o25,c.menos],...extras(p)]
+function mejor(p,c,lista){
+  const o=[['Gana '+p.local.nombre,p.p[0],c[1]],['Empate',p.p[1],c.X],['Gana '+p.visitante.nombre,p.p[2],c[2]],['Más de 2,5 goles',p.o25,c.mas],['Menos de 2,5 goles',100-p.o25,c.menos],...extras(p,lista)]
     .filter(x=>x[2]&&x[2]<=5&&x[1]>=35).map(([t,pr,q])=>({t,pr,q,v:pr/100*q-1})).sort((a,b)=>(a.v>.25)-(b.v>.25)||b.v-a.v)[0];
-  if(!o||o.v<=0)return '<div class="card top"><h2>★ TOP 1</h2><div class="t">Sin apuesta con valor</div><small>No hay cuotas o ninguna compensa según el modelo.</small></div>';
-  return `<div class="card top"><h2>★ TOP 1 · ${c.bet365?'BET365':'CUOTA DE FUENTE SECUNDARIA'}</h2><div class="row"><div class="t">${o.t}</div><div class="hot">${o.q.toFixed(2)}</div></div><small>Modelo ${o.pr} % · valor estimado +${Math.round(o.v*100)} %${o.v>.25?' · tan alto que probablemente falle el modelo':''}</small></div>`;
+  return o&&o.v>0?o:null;
+}
+function top1(p,casa){
+  const c=(casa==='Winamax'?p.winamax:p.cuotas)||{}, o=mejor(p,c,casa==='Winamax'?c.extra:p.extra);
+  if(!o)return '<div class="card top"><h2>★ TOP 1 · ${casa.toUpperCase()}</h2><div class="t">Sin apuesta con valor</div><small>No hay cuotas o ninguna compensa según el modelo.</small></div>';
+  return `<div class="card top"><h2>★ TOP 1 · ${casa==='Winamax'?'WINAMAX':c.bet365?'BET365':'CUOTA DE FUENTE SECUNDARIA'}</h2><div class="row"><div class="t">${o.t}</div><div class="hot">${o.q.toFixed(2)}</div></div><small>Modelo ${o.pr} % · valor estimado +${Math.round(o.v*100)} %${o.v>.25?' · tan alto que probablemente falle el modelo':''}</small></div>`;
 }
 // football-data.co.uk frente a ESPN (temporada completa). ⚠️ = difieren más de un 15 %
 function contraste(p){
@@ -77,15 +80,60 @@ function contraste(p){
     return `<div class="row"><small>${t}</small><span>${x??'-'} · ESPN ${y}${mal?' ⚠️':''}</span></div>`}).join('')).join('');
   return filas?`<div class="card"><h2>CONTRASTE ENTRE FUENTES</h2>${filas}</div>`:'';
 }
+// La cuota más alta de las dos casas sale en verde
+function comparar(p){
+  const b=p.cuotas||{},w=p.winamax||{},v=(x,y)=>x==null?'-':`<b style="color:${y!=null&&x>y?'var(--g)':'inherit'}">${x.toFixed(2)}</b>`;
+  return `<div class="card w" style="margin-bottom:20px"><h2>COMPARADOR DE CUOTAS</h2><table><tr><th>Mercado</th><th>${b.bet365?'Bet365':'Fuente secundaria'}</th><th>Winamax</th></tr>${[[1,p.local.nombre],['X','Empate'],[2,p.visitante.nombre],['mas','Más de 2,5'],['menos','Menos de 2,5']].map(([k,t])=>`<tr><td>${t}</td><td>${v(b[k],w[k])}</td><td>${v(w[k],b[k])}</td></tr>`).join('')}</table></div>`;
+}
+let tab='r';
+const SEC=[['r','Resumen'],['gf','Goles'],['corners','Córners'],['amarillas','Tarjetas'],['tiros','Tiros'],['puerta','A puerta'],['faltas','Faltas'],['fueras','Fueras de juego']];
+function jugadoresDe(q){
+  const palabras=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
+  const puntos=e=>palabras(q.nombre).filter(x=>palabras(e).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5)))).length;
+  const [a,b]=[...new Set((J||[]).map(j=>j.equipo))].map(e=>[puntos(e),e]).sort((x,y)=>y[0]-x[0]);
+  return a?.[0]&&a[0]!==b?.[0]?J.filter(j=>j.equipo===a[1]):[];
+}
+// Sección de una estadística: promedios, esperado del modelo, líneas y jugadores
+function seccion(p,k){
+  const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),f=x=>x==null?'-':(+x).toFixed(2);
+  const nombre=SEC.find(x=>x[0]===k)[1];
+  let ea=null,eb=null,filas;
+  if(k==='fueras'){ea=A.espn?.fueras;eb=B.espn?.fueras;filas=[['Promedio a favor (ESPN, temporada)',ea,eb]]}
+  else{
+    const x=a?.[k],y=b?.[k];
+    if(x&&y){ea=(x[0]+y[1])/2;eb=(y[0]+x[1])/2}
+    if(k==='gf'){ea=p.xg[0];eb=p.xg[1]}
+    filas=[['Promedio a favor',x?.[0],y?.[0]],['Promedio en contra',x?.[1],y?.[1]]];
+  }
+  const tabla=(cab,cuerpo)=>`<div class="card w" style="margin-bottom:20px"><table><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr>${cuerpo}</table></div>`;
+  let html=`<h2>${nombre.toUpperCase()}: PROMEDIO Y ESPERADO</h2>`+tabla(['',A.nombre,B.nombre],filas.map(([t,x,y])=>`<tr><td>${t}</td><td>${f(x)}</td><td>${f(y)}</td></tr>`).join('')+`<tr><td><b>Esperado en este partido</b></td><td><b>${f(ea)}</b></td><td><b>${f(eb)}</b></td></tr>`);
+  if(ea!=null&&eb!=null){
+    const L=ea+eb,ini=Math.max(.5,Math.floor(L)-1.5),cuota=(casa,tipo,lin)=>{
+      const c=casa==='b'?p.cuotas:p.winamax,lista=casa==='b'?p.extra:c?.extra;
+      if(k==='gf'&&lin===2.5)return c?.[tipo==='over'?'mas':'menos']?.toFixed(2)||'-';
+      return lista?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota.toFixed(2)||'-';
+    };
+    html+=`<h2>LÍNEAS · TOTAL ESPERADO ${L.toFixed(1)}</h2>`+tabla(['Línea','Probabilidad','Cuota justa','Bet365','Winamax'],[0,1,2,3].flatMap(n=>{const lin=ini+n,m=masDe(L,lin);return [['over','Más de',m],['under','Menos de',1-m]].map(([tipo,t,pr])=>`<tr><td>${t} ${lin}</td><td>${Math.round(pr*100)} %</td><td>${pr>.01?(1/pr).toFixed(2):'-'}</td><td>${cuota('b',tipo,lin)}</td><td>${cuota('w',tipo,lin)}</td></tr>`)}).join(''));
+  }
+  const i={gf:5,tiros:3,puerta:4,faltas:0,amarillas:7,fueras:2}[k];
+  if(i!=null){
+    html+=`<h2>JUGADORES DESTACADOS</h2><div class="grid">${[A,B].map(q=>{
+      const l=jugadoresDe(q).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).filter(j=>j.pj>=5).sort((x,y)=>y.t[i]-x.t[i]).slice(0,6);
+      return `<div class="card"><h2>${q.nombre}</h2>${l.map(j=>`<div class="row"><span>${j.nombre} <small>${j.pj} PJ</small></span><b>${j.t[i]}</b></div>`).join('')||'<small>Sin datos de jugadores.</small>'}</div>`}).join('')}</div>`;
+  }
+  return html;
+}
 function ficha(p){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),c=p.cuotas||{};
   const caja=(t,v,s='')=>`<div class="card"><small>${t}</small><div><b>${v}</b></div><small>${s}</small></div>`;
   const stats=i=>a&&b?M.map(([k,t])=>cmp(i&&k==='faltas'?'Faltas recibidas':t,a[k]?.[i],b[k]?.[i])).join(''):'<p>Sin estadísticas.</p>';
-  return `<button id="back">← Volver</button>
-<div class="card hero"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{dateStyle:'full',timeStyle:'short'})}</small><div class="duo"><div class="t">${esc(A)}${A.nombre}</div><small>vs</small><div class="t">${esc(B)}${B.nombre}</div></div>${bar(...p.p)}<div class="row"><b>${p.p[0]} %</b><small>Empate ${p.p[1]} %</small><b>${p.p[2]} %</b></div></div>
+  const cab=`<button id="back">← Volver</button>
+<div class="card hero"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{dateStyle:'full',timeStyle:'short'})}</small><div class="duo"><div class="t">${esc(A)}${A.nombre}</div><small>vs</small><div class="t">${esc(B)}${B.nombre}</div></div>${bar(...p.p)}<div class="row"><b>${p.p[0]} %</b><small>Empate ${p.p[1]} %</small><b>${p.p[2]} %</b></div></div><nav style="margin:0 0 24px">${SEC.map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav>`;
+  if(tab!=='r')return cab+seccion(p,tab);
+  return `${cab}
 ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
-${top1(p)}
-<h2>CUOTAS</h2><div class="tiles">${caja(A.nombre,c[1]??'-')}${caja('Empate',c.X??'-')}${caja(B.nombre,c[2]??'-')}${caja('Más de 2,5',c.mas??'-')}${caja('Menos de 2,5',c.menos??'-')}</div>
+<div class="grid">${top1(p,'Bet365')}${p.winamax?top1(p,'Winamax'):''}</div>
+${comparar(p)}
 <h2>APUESTAS DE INTERÉS</h2><div class="tiles">${lineas(a,b).map(m=>caja('Esperado '+m.L.toFixed(1),m.txt,`${Math.round(m.pr*100)} % · interesa a cuota mayor de ${(1/m.pr).toFixed(2)}`)).join('')||caja('Sin datos','-')}</div>
 <div class="grid"><div class="card"><h2>MODELO</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small><b>${v} %</b></div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><b>${A.forma.join(' ')||'-'}</b><small>Forma</small><b>${B.forma.join(' ')||'-'}</b></div></div>
 ${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
@@ -115,21 +163,22 @@ function jugadores(l,q){
   const L=J.filter(j=>(!l||j.liga===l)&&(j.nombre+' '+j.equipo).toLowerCase().includes(q)&&j.pj>=(q?1:5)).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).sort((a,b)=>b.t[oj]-a.t[oj]).slice(0,100);
   return `<small>Media por partido jugado (mínimo 5, o busca un jugador o equipo). Fuente: ESPN. Se muestran 100.</small><div class="w"><table><tr><th>Jugador</th><th>PJ</th>${CJ.map((c,i)=>`<th data-j="${i}">${c}${i===oj?' ↓':''}</th>`).join('')}</tr>${L.map(j=>`<tr><td>${j.nombre}<br><small>${j.equipo}</small></td><td>${j.pj}</td>${j.t.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
-fetch('jugadores.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{J=x;if(D&&vista==='j')pinta()}).catch(()=>{});
+fetch('jugadores.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{J=x;if(D&&(vista==='j'||sel))pinta()}).catch(()=>{});
 function pinta(){
   const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
   $('d').hidden=vista!=='p';
-  if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>{sel=null;pinta()};return}
+  if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;pinta()});return}
   if(vista==='p'){
     const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
-    $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b>${p.visitante.nombre}${esc(p.visitante)}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
-    document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{sel=D.partidos[e.dataset.i];pinta();scrollTo(0,0)});return}
+    $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b>${p.visitante.nombre}${esc(p.visitante)}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
+    document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
   if(vista==='s'||vista==='x'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
   if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});return}
   const L=(D.equipos||[]).map(per).filter(e=>(!l||e.liga===l)&&(e.nombre||'').toLowerCase().includes(q)).sort((a,b)=>(b[M[orden][0]]?.[0]??-1)-(a[M[orden][0]]?.[0]??-1));
   $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr><td>${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
   document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});
 }
+onpopstate=()=>{sel=null;if(D)pinta()};
 Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([d,h])=>{
   D=d;const hechos=Object.values(h).filter(x=>x.real!=null),t=d.prueba;
   const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
