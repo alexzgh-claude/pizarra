@@ -120,8 +120,10 @@ function seccion(p,k){
       if(k==='gf'&&lin===2.5)return (casa==='b'&&!c?.bet365?null:c)?.[tipo==='over'?'mas':'menos']?.toFixed(2)||'-';
       return lista?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota.toFixed(2)||'-';
     };
-    html+=`<h2>LÍNEAS · TOTAL ESPERADO ${L.toFixed(1)}</h2>`+tabla(['Línea','Probabilidad','Cuota justa','Bet365','Winamax'],[0,1,2,3].flatMap(n=>{const lin=ini+n,m=masDe(L,lin);return [['over','Más de',m],['under','Menos de',1-m]].map(([tipo,t,pr])=>`<tr><td>${t} ${lin}</td><td>${pinto(pr,pr,Math.round(pr*100)+' %')}</td><td>${pr>.01?(1/pr).toFixed(2):'-'}</td><td>${cuota('b',tipo,lin)}</td><td>${cuota('w',tipo,lin)}</td></tr>`)}).join(''));
+    const columna=(titulo,tipo,t)=>`<div>${`<h2>${titulo}</h2>`+tabla(['Línea','Prob.','Justa','Bet365','Winamax'],[0,1,2,3].map(n=>{const lin=ini+n,pr=tipo==='over'?masDe(L,lin):1-masDe(L,lin);return `<tr><td>${t} ${lin}</td><td>${pinto(pr,pr,Math.round(pr*100)+' %')}</td><td>${pr>.01?(1/pr).toFixed(2):'-'}</td><td>${cuota('b',tipo,lin)}</td><td>${cuota('w',tipo,lin)}</td></tr>`}).join(''))}</div>`;
+    html+=`<h2>TOTAL ESPERADO ${L.toFixed(1)}</h2><div class="grid">${columna('OVER','over','Más de')}${columna('UNDER','under','Menos de')}</div>`;
   }
+  if(k==='faltas')return html+faltasJugador(p);
   const i={gf:5,tiros:3,puerta:4,faltas:0,amarillas:7,fueras:2}[k];
   if(i!=null){
     html+=`<h2>JUGADORES DESTACADOS</h2><div class="grid">${[A,B].map(q=>{
@@ -129,6 +131,14 @@ function seccion(p,k){
       return `<div class="card"><h2>${q.nombre}</h2>${l.map(j=>`<div class="row"><span>${j.nombre} <small>${j.pj} PJ</small></span>${pinto(j.t[i],escala(j.t[i],(J||[]).filter(x=>x.pj>=5).map(x=>x.t[i]).sort((a,b)=>a-b).slice(0,-20)))}</div>`).join('')||'<small>Sin datos de jugadores.</small>'}</div>`}).join('')}</div>`;
   }
   return html;
+}
+// Faltas por jugador: probabilidad de 1+ y 2+ según su media (Poisson)
+function faltasJugador(p){
+  return [[0,'FALTAS COMETIDAS'],[1,'FALTAS RECIBIDAS']].map(([i,titulo])=>`<h2>${titulo} POR JUGADOR</h2><div class="grid">${[p.local,p.visitante].map(q=>{
+    const l=jugadoresDe(q,p.liga).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).filter(j=>j.pj>=5).sort((x,y)=>y.t[i]-x.t[i]).slice(0,8);
+    return `<div class="card w" style="padding:18px"><h2>${q.nombre}</h2><table><tr><th>Jugador</th><th>Media</th><th>Over 0.5</th><th>Over 1.5</th></tr>${l.map(j=>{
+      const celda=lin=>{const pr=masDe(j.t[i],lin);return `<td>${pinto(pr,pr,Math.round(pr*100)+' %')}<br><small>justa ${pr>.01?(1/pr).toFixed(2):'-'}</small></td>`};
+      return `<tr><td>${j.nombre}<br><small>${j.pj} PJ</small></td><td>${j.t[i]}</td>${celda(.5)}${celda(1.5)}</tr>`}).join('')||'<tr><td>Sin datos</td></tr>'}</table></div>`}).join('')}</div>`).join('')+'<p><small>Las cuotas son justas (calculadas), no de Bet365 ni Winamax. No tienen en cuenta minutos, titularidad ni árbitro.</small></p>';
 }
 function ficha(p){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),c=p.cuotas||{};
