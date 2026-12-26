@@ -32,7 +32,7 @@ tr:hover td{background:#ffffff08}td:first-child{position:sticky;left:0;backgroun
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de picks: cargando…</div>
-<nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="s">🔥 Stakazos</button><button data-v="x">⚠️ Errores de cuota</button><button data-v="j">Jugadores</button></nav>
+<nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="s">🔥 Stakazos</button><button data-v="x">⚠️ Errores de cuota</button><button data-v="j">Jugadores</button><button data-v="h">Historial</button></nav>
 <div class="f"><select id="l"><option value="">Todas las ligas</option></select><input id="q" placeholder="Buscar equipo"><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
 <div id="v"><div class="grid"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div></div><p style="margin-top:40px"><small>+18. Información estadística, sin garantías de acierto. Apostar puede causar adicción: juega con responsabilidad.</small></p></main>
 <script>
@@ -233,6 +233,14 @@ function errores(l,q){
   }
   return `<small>Desajustes grandes entre modelo y cuota. Lo más probable es que falle el modelo (bajas, rotaciones), no la casa. +18.</small><div class="grid">${L.sort((a,b)=>b.v-a.v).slice(0,3).map(x=>`<div class="card"><small>${x.p.liga} · ${x.casa} · ${new Date(x.p.fecha).toLocaleDateString('es-ES')}</small><div>${esc(x.p.local)}${x.p.local.nombre} - ${x.p.visitante.nombre}${esc(x.p.visitante)}</div><h2>${x.t}</h2><div class="row"><span class="hot">${x.cuota.toFixed(2)}</span><span>${pinto(x.pr,x.pr/100,x.pr+' %')}<br><small>Valor estimado +${Math.round(x.v*100)} %</small></span></div></div>`).join('')||'<p>Ahora mismo no hay ningún desajuste que cumpla las condiciones.</p>'}</div>`;
 }
+let I={},solo=false;
+fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;if(D&&vista==='h')pinta()}).catch(()=>{});
+function historial(l,q){
+  const P=Object.values(I).filter(x=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)&&x.ap.some(s=>s.ok!=null)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const todas=P.flatMap(x=>x.ap).filter(s=>s.ok!=null),ok=todas.filter(s=>s.ok).length;
+  if(!todas.length)return '<h2>APUESTAS DE INTERÉS</h2><p>Todavía no hay ninguna resuelta. Aparecerán cuando terminen partidos apuntados.</p>';
+  return `<h2>${ok} acertadas de ${todas.length} (${Math.round(ok/todas.length*100)} %)</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button><div class="grid" style="margin-top:16px">${P.slice(0,40).map(x=>`<div class="card"><small>${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b></div>${x.ap.filter(s=>s.ok!=null&&(!solo||s.ok)).map(s=>`<div class="row"><span>${s.ok?'✅':'❌'} ${s.txt}</span><small>salió ${s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')}</div>`;
+}
 function pinta(){
   const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
   if(vista==='j'||sel)cargarJugadores();
@@ -242,6 +250,7 @@ function pinta(){
     const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b>${p.visitante.nombre}${esc(p.visitante)}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
     document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
+  if(vista==='h'){$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
   if(vista==='x'){$('v').innerHTML=errores(l,q);return}
   if(vista==='s'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
   if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});return}
