@@ -21,9 +21,10 @@ button.card{border-radius:20px;padding:24px}button.card:hover{border-color:var(-
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
+<br><small id="hist"></small>
 <nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="s">🔥 Stakazos</button><button data-v="x">⚠️ Errores de cuota</button><button data-v="j">Jugadores</button></nav>
 <div class="f"><select id="l"><option value="">Todas las ligas</option></select><input id="q" placeholder="Buscar equipo"><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
-<div id="v"></div></main>
+<div id="v"></div><p style="margin-top:40px"><small>+18. Información estadística, sin garantías de acierto. Apostar puede causar adicción: juega con responsabilidad.</small></p></main>
 <script>
 const $=i=>document.getElementById(i);
 const M=[['gf','Goles'],['tiros','Tiros'],['puerta','Tiros a puerta'],['corners','Córners'],['faltas','Faltas'],['amarillas','Amarillas'],['rojas','Rojas']];
@@ -218,6 +219,10 @@ function pinta(){
 }
 onpopstate=()=>{sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
+fetch('picks.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(P=>{
+  const r=Object.values(P).filter(x=>x.ok!=null),g=r.reduce((s,x)=>s+(x.ok?x.cuota-1:-1),0);
+  $('hist').textContent=r.length?`Historial de picks (1 unidad cada uno): ${r.filter(x=>x.ok).length} aciertos de ${r.length}, balance ${g>0?'+':''}${g.toFixed(2)} unidades.`:'Historial de picks: todavía sin partidos resueltos.';
+}).catch(()=>{});
 Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([d,h])=>{
   D=d;const hechos=Object.values(h).filter(x=>x.real!=null),t=d.prueba;
   const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
