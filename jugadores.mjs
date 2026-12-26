@@ -12,7 +12,8 @@ for(const code of Object.keys(LIGAS)){
   // día a día: ESPN rechaza (HTTP 400) la consulta por rangos
   let fallos=0;
   const fallo=(u,e)=>{if(fallos++<3)console.log('Jugadores, fallo:',e.message,u)};
-  for(let t=Date.UTC(año,7,1);t<=Date.now()&&fallos<20;t+=864e5){
+  const inicio=Object.keys(cache).length>500?Date.now()-10*864e5:Date.UTC(año,7,1);
+  for(let t=inicio;t<=Date.now()&&fallos<20;t+=864e5){
     const lista=`${base}/scoreboard?dates=${dia(new Date(t))}`;
     let events=[];
     try{events=(await get(lista)).events||[]}catch(e){fallo(lista,e)}

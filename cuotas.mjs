@@ -53,35 +53,51 @@ else try{
   console.log('Mercado de goles:',total?.marketName||'no encontrado');
   const dia=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
   const fx=await get('fixtures',{sportId:10,from:dia(0),to:dia(8)});
-  let n=0; const usados=new Set();
-  for(const [liga,id] of Object.entries(TORNEOS)){
+  // Winamax: el identificador exacto se consulta una vez y se guarda
+  const FB='docs/casa.json';
+  let wina=fs.existsSync(FB)?JSON.parse(fs.readFileSync(FB)):null;
+  if(!wina) try{
+    const slugs=(await get('bookmakers',{})).map(x=>x.slug).filter(x=>/winamax/i.test(x));
+    wina=['winamax.es','winamax.fr','winamax'].find(x=>slugs.includes(x))||slugs[0];
+    if(wina) fs.writeFileSync(FB,JSON.stringify(wina)); else console.log('Winamax no está en OddsPapi');
+  }catch(e){console.log('Winamax:',e.message)}
+  const usados=new Set(), ids=Object.values(TORNEOS).join(',');
+  const leer=(p,m)=>{
+    const precio=(mk,out)=>{const x=m[mk]?.outcomes?.[out]?.players?.['0'];return x&&x.active!==false?x.price:null};
+    const sale=nombre=>total?.outcomes?.find(x=>new RegExp(nombre,'i').test(x.outcomeName))?.outcomeId;
+    const extra=[];
+    for(const mk of Object.keys(m)){
+      const info=M.find(x=>String(x.marketId)===mk); if(!info) continue;
+      const nom=info.marketName;
+      const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas'}[nom.toLowerCase()]
+        ||(/^both teams to score( full time)?$/i.test(nom)?'btts':null);
+      if(!g) continue; usados.add(nom);
+      for(const o of info.outcomes||[]){
+        const cuota=precio(mk,o.outcomeId), tipo=(o.outcomeName.match(/over|under|yes|no/i)||[])[0]?.toLowerCase();
+        if(cuota&&tipo) extra.push({g,tipo,linea:+info.handicap,cuota});
+      }
+    }
+    return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
+  };
+  for(const casa of ['bet365',wina].filter(Boolean)){
+    let n=0;
     try{
-      const odds=await get('odds-by-tournaments',{tournamentIds:id,bookmaker:'bet365'});
+      // una sola petición para las cinco ligas
+      const odds=await get('odds-by-tournaments',{tournamentIds:ids,bookmaker:casa});
       for(const o of odds){
-        const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.bet365?.markets;
+        const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.[casa]?.markets;
         if(!f||!m) continue;
-        const p=D.partidos.find(p=>p.liga===liga&&Math.abs(Date.parse(p.fecha)-Date.parse(f.startTime))<72e5&&(parecido(p.local.nombre,f.participant1Name)||parecido(p.visitante.nombre,f.participant2Name)));
+        const liga=Object.keys(TORNEOS).find(k=>TORNEOS[k]===o.tournamentId);
+        const p=D.partidos.find(p=>(!liga||p.liga===liga)&&Math.abs(Date.parse(p.fecha)-Date.parse(f.startTime))<72e5&&(parecido(p.local.nombre,f.participant1Name)||parecido(p.visitante.nombre,f.participant2Name)));
         if(!p) continue;
-        const precio=(mk,out)=>{const x=m[mk]?.outcomes?.[out]?.players?.['0'];return x&&x.active!==false?x.price:null};
-        const sale=nombre=>total?.outcomes?.find(x=>new RegExp(nombre,'i').test(x.outcomeName))?.outcomeId;
-        p.cuotas={1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),bet365:new Date().toISOString()};
-        p.extra=[];
-        for(const [mk,v] of Object.entries(m)){
-          const info=M.find(x=>String(x.marketId)===mk); if(!info) continue;
-          const nom=info.marketName;
-          const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas'}[nom.toLowerCase()]
-            ||(/^both teams to score( full time)?$/i.test(nom)?'btts':null);
-          if(!g) continue; usados.add(nom);
-          for(const o of info.outcomes||[]){
-            const cuota=precio(mk,o.outcomeId), tipo=(o.outcomeName.match(/over|under|yes|no/i)||[])[0]?.toLowerCase();
-            if(cuota&&tipo) p.extra.push({g,tipo,linea:+info.handicap,cuota});
-          }
-        }
+        const {extra,...c}=leer(p,m);
+        if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
+        else p.winamax={...c,extra};
         n++;
       }
-    }catch(e){console.log('Bet365',liga,e.message)}
+    }catch(e){console.log(casa,e.message)}
+    console.log('Partidos con cuota de',casa+':',n);
   }
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
-  console.log('Partidos con cuota de Bet365:',n);
   console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
