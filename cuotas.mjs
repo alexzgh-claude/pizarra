@@ -126,3 +126,42 @@ else try{
   }
   fs.writeFileSync('docs/picks.json',JSON.stringify(P));
 }
+
+// Historial de apuestas de interés: se apuntan antes del partido y se comprueban con las estadísticas finales
+try{
+  const F='docs/interes.json', leer=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
+  const D=leer('docs/data.json'), H=leer(F,{});
+  const COL={gf:['FTHG','FTAG','goles'],corners:['HC','AC','córners'],amarillas:['HY','AY','amarillas'],puerta:['HST','AST','tiros a puerta'],faltas:['HF','AF','faltas']};
+  for(const p of D.partidos){
+    const a=p.local.est,b=p.visitante.est; if(H[p.id]||!a||!b||Date.parse(p.fecha)<Date.now()) continue;
+    const ap=[];
+    for(const k of Object.keys(COL)){
+      if(!a[k]||!b[k]) continue;
+      const L=(a[k][0]+a[k][1]+b[k][0]+b[k][1])/2; let term=Math.exp(-L),acum=term,m=null;
+      for(let i=0;i<60;i++){
+        for(const [tipo,pr] of [['over',1-acum],['under',acum]]) if(pr>=.6&&(!m||pr<m.pr)) m={k,tipo,lin:i+.5,pr};
+        term*=L/(i+1); acum+=term;
+      }
+      if(m) ap.push({...m,pr:Math.round(m.pr*100),txt:`${m.tipo==='over'?'Más':'Menos'} de ${m.lin} ${COL[k][2]}`});
+    }
+    H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap};
+  }
+  const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1'};
+  const hoy=new Date(), y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
+  const pendientes=Object.values(H).filter(x=>!x.hecho&&Date.parse(x.fecha)<Date.now());
+  for(const liga of new Set(pendientes.map(x=>x.liga))){
+    const r=await fetch(`https://www.football-data.co.uk/mmz4281/${y}${y+1}/${CSV[liga]}.csv`); if(!r.ok) continue;
+    const [cab,...lin]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(l=>l.split(','));
+    const filas=lin.map(l=>Object.fromEntries(cab.map((c,i)=>[c,l[i]])));
+    for(const x of pendientes.filter(x=>x.liga===liga)){
+      const dia=x.fecha.slice(0,10).split('-').reverse().join('/');
+      const f=filas.find(f=>f.HomeTeam===x.l&&f.AwayTeam===x.v&&f.Date===dia); if(!f) continue;
+      for(const s of x.ap){
+        const [h,v]=COL[s.k]; if(!f[h]||!f[v]) continue;
+        s.total=+f[h]+ +f[v]; s.ok=s.tipo==='over'?s.total>s.lin:s.total<s.lin;
+      }
+      x.hecho=true;
+    }
+  }
+  fs.writeFileSync(F,JSON.stringify(H));
+}catch(e){console.log('Historial de interés:',e.message)}
