@@ -15,7 +15,8 @@ const parecido=(a,b)=>limpia(a).some(x=>limpia(b).some(y=>x.startsWith(y.slice(0
   const D=JSON.parse(fs.readFileSync('docs/data.json')), vistos=new Map();
   for(const p of D.partidos) for(const q of [p.local,p.visitante]){
     const e=q.est; if(!e?.gf) continue;
-    const ok=e.j===q.j&&Math.abs(e.gf[0]*e.j-q.gf)<.6&&Math.abs(e.gf[1]*e.j-q.gc)<.6;
+    const df=q.gf-Math.round(e.gf[0]*e.j), dc=q.gc-Math.round(e.gf[1]*e.j);
+    const ok=(q.j===e.j&&!df&&!dc)||(q.j===e.j+1&&df>=0&&dc>=0); // un partido de retraso
     q.fiable=ok; vistos.set(q.nombre,ok?null:`${q.nombre}: ${q.j} partidos y ${q.gf}-${q.gc} frente a ${e.j} y ${Math.round(e.gf[0]*e.j)}-${Math.round(e.gf[1]*e.j)}`);
   }
   D.control={revisados:vistos.size,errores:[...vistos.values()].filter(Boolean)};
@@ -68,8 +69,8 @@ else try{
         for(const [mk,v] of Object.entries(m)){
           const info=M.find(x=>String(x.marketId)===mk); if(!info) continue;
           const nom=info.marketName;
-          if(/half|team|asian|player|1st|2nd|home|away|race|exact|range|odd\/|minute/i.test(nom)) continue;
-          const g=/corner/i.test(nom)?'corners':/card|booking/i.test(nom)?'amarillas':/both teams/i.test(nom)?'btts':/over.?under|total/i.test(nom)?'gf':null;
+          const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas'}[nom.toLowerCase()]
+            ||(/^both teams to score( full time)?$/i.test(nom)?'btts':null);
           if(!g) continue; usados.add(nom);
           for(const o of info.outcomes||[]){
             const cuota=precio(mk,o.outcomeId), tipo=(o.outcomeName.match(/over|under|yes|no/i)||[])[0]?.toLowerCase();
