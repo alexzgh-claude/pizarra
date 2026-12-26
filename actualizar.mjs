@@ -141,6 +141,25 @@ try{
   }
   console.log('Partidos con cuota:',partidos.filter(p=>p.cuotas).length);
 }catch(e){console.log('Sin cuotas',e.message)}
+// H2H y últimos 10: cuatro temporadas de liga de football-data.co.uk
+for(const [code,liga] of Object.entries(LIGAS)){
+  const filas=[];
+  for(let y=y0-3;y<=y0;y++) try{
+    const r=await fetch(`https://www.football-data.co.uk/mmz4281/${y}${y+1}/${CSV[code]}.csv`); if(!r.ok) continue;
+    const [cab,...lin]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(l=>l.split(','));
+    for(const l of lin){
+      const f=Object.fromEntries(cab.map((c,i)=>[c,l[i]])); if(!f.HomeTeam||!f.FTHG) continue;
+      const [d,m,a]=f.Date.split('/');
+      filas.push({f:`${a.length===2?'20'+a:a}-${m}-${d}`,l:f.HomeTeam,v:f.AwayTeam,gl:+f.FTHG,gv:+f.FTAG});
+    }
+  }catch(e){console.log('H2H',code,y,e.message)}
+  filas.sort((a,b)=>b.f.localeCompare(a.f));
+  for(const p of partidos.filter(p=>p.liga===liga)){
+    const a=p.local.est?.nom,b=p.visitante.est?.nom; if(!a||!b) continue;
+    p.h2h=filas.filter(x=>(x.l===a&&x.v===b)||(x.l===b&&x.v===a)).slice(0,8);
+    for(const [q,n] of [[p.local,a],[p.visitante,b]]) q.ultimos=filas.filter(x=>x.l===n||x.v===n).slice(0,10);
+  }
+}
 partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
