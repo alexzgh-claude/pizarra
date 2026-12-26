@@ -30,11 +30,31 @@ const bar=(...v)=>`<div class="bar">${v.map(x=>`<i style="width:${x/(v.reduce((a
 const n=x=>x==null?'-':x;
 function cmp(t,a,b){return `<div class="row"><b>${n(a)}</b><small>${t}</small><b>${n(b)}</b></div>${a==null||b==null?'':bar(a,0,b)}`}
 const per=e=>e&&$('p').value?{...e,...e.u10}:e;
+// Total esperado del partido y línea con al menos un 60 %. Cuota justa = 1 / probabilidad.
+function lineas(a,b){
+  if(!a||!b)return '<p>Sin datos suficientes.</p>';
+  const out=[];
+  for(const [k,t] of [['gf','Goles'],['corners','Córners'],['amarillas','Tarjetas amarillas'],['puerta','Tiros a puerta'],['faltas','Faltas']]){
+    if(!a[k]||!b[k])continue;
+    const L=(a[k][0]+a[k][1]+b[k][0]+b[k][1])/2;
+    let term=Math.exp(-L),acum=term,mejor=null;
+    for(let i=0;i<60;i++){
+      const lin=i+.5;
+      for(const [tipo,pr] of [['Más de',1-acum],['Menos de',acum]])
+        if(pr>=.6&&(!mejor||pr<mejor.pr))mejor={tipo,lin,pr};
+      term*=L/(i+1);acum+=term;
+    }
+    if(mejor)out.push(`<p><b>${mejor.tipo} ${mejor.lin} ${t.toLowerCase()}</b><br><small>Esperado ${L.toFixed(1)} · probabilidad ${Math.round(mejor.pr*100)} % · solo interesa a cuota mayor de ${(1/mejor.pr).toFixed(2)}</small></p>`);
+  }
+  return out.join('')||'<p>Sin datos suficientes.</p>';
+}
 function ficha(p){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est);
   return `<button id="back">Volver</button><h2>${esc(A)}${A.nombre} - ${B.nombre}${esc(B)}</h2><small>${p.liga}, ${new Date(p.fecha).toLocaleString('es-ES')}</small>
 <div class="grid"><div class="card"><h2>Predicción</h2>${bar(...p.p)}<div class="row"><span>${p.p[0]} %</span><span>Empate ${p.p[1]} %</span><span>${p.p[2]} %</span></div>
+<p>${p.cuotas?`Cuotas ${p.cuotas.bet365?'Bet365':'(fuente secundaria)'}: ${p.cuotas[1]??'-'} / ${p.cuotas.X??'-'} / ${p.cuotas[2]??'-'} · +2,5: ${p.cuotas.mas??'-'} · -2,5: ${p.cuotas.menos??'-'}`:'Sin cuotas todavía'}</p>
 <p>Más de 1,5: ${p.o15} %<br>Más de 2,5: ${p.o25} %<br>Más de 3,5: ${p.o35} %<br>Ambos marcan: ${p.btts} %<br>Marcadores probables: ${p.marcadores.join(', ')}</p></div>
+<div class="card"><h2>Apuestas de interés</h2>${lineas(a,b)}<small>Estimación a partir de promedios; no considera árbitro ni bajas.</small></div>
 <div class="card"><h2>Forma</h2>${cmp('Goles esperados (modelo)',...p.xg)}${cmp('Elo',A.elo,B.elo)}<p>${A.forma.join(' ')||'-'} / ${B.forma.join(' ')||'-'}</p></div>
 <div class="card"><h2>Promedios a favor</h2>${a&&b?M.map(([k,t])=>cmp(t,a[k]?.[0],b[k]?.[0])).join(''):'<p>Sin estadísticas para este partido.</p>'}</div>
 <div class="card"><h2>Promedios en contra</h2>${a&&b?M.map(([k,t])=>cmp(k==='faltas'?'Faltas recibidas':t,a[k]?.[1],b[k]?.[1])).join(''):'<p>Sin estadísticas.</p>'}</div></div>`;
