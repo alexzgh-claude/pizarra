@@ -79,15 +79,18 @@ async function estadisticas(code){
   const out={};
   for(const [id,v] of Object.entries(votos)){
     const nom=Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];
-    const jug=filas.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom), e={j:jug.length,nom};
+    const jug=filas.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom);
+    const media=lista=>{const e={};
     for(const [k,[h,a]] of Object.entries(col)){
       let favor=0,contra=0,n=0;
-      for(const f of jug){
+      for(const f of lista){
         const local=f.HomeTeam===nom, x=f[local?h:a], z=f[local?a:h];
         if(x!==''&&x!=null&&z!==''&&z!=null){favor+=+x;contra+=+z;n++}
       }
       e[k]=n?[+(favor/n).toFixed(2),+(contra/n).toFixed(2)]:null;
     }
+    return e};
+    const e={j:jug.length,nom,...media(jug),u10:media(jug.slice(-10))};
     out[id]=e;
   }
   return out;
@@ -120,7 +123,7 @@ for(const [code,liga] of Object.entries(LIGAS)){
     if(!['SCHEDULED','TIMED'].includes(m.status)||t<ahora||t>ahora+7*864e5) continue;
     const h=team(m.homeTeam.id),a=team(m.awayTeam.id);
     const pred=predecir(fin,m.homeTeam.id,m.awayTeam.id,t,CFG);
-    const ficha=(q,info)=>({...info,nombre:q.shortName||q.name,elo:Math.round(info.elo),est:EST[q.id]||null});
+    const ficha=(q,info)=>({...info,nombre:q.shortName||q.name,elo:Math.round(info.elo),est:EST[q.id]||null,escudo:q.crest||null});
     const base={id:m.id,liga,fecha:m.utcDate,local:ficha(m.homeTeam,h),visitante:ficha(m.awayTeam,a),...pred};
     partidos.push(base);
     hist[m.id]={liga,fecha:m.utcDate,partido:`${base.local.nombre} - ${base.visitante.nombre}`,p:pred.p};
@@ -142,3 +145,4 @@ partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
 console.log(`${partidos.length} partidos`);
+try{await import('./jugadores.mjs')}catch(e){console.log('Sin datos de jugadores',e.message)}
