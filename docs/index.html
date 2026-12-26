@@ -1,22 +1,24 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pizarra: análisis de fútbol</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#090b12;--s:#121624;--l:#232a40;--t:#f2f4fb;--m:#8d96b3;--g:#4af2a1;--a:#7c6cff}
-*{box-sizing:border-box;margin:0}body{background:radial-gradient(900px 400px at 80% -100px,#2a2160,transparent),var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
-main{max-width:1000px;margin:auto;padding:20px}h1{font-size:34px;letter-spacing:-1px}h2{margin:24px 0 10px;font-size:18px}small{color:var(--m)}
-nav,.f{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-button,select,input{font:inherit;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:12px;padding:8px 14px}
-button{cursor:pointer}button.on{background:var(--g);color:#06120c;font-weight:700}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-.card{background:var(--s);border:1px solid var(--l);border-radius:18px;padding:16px;text-align:left;width:100%}button.card:hover{border-color:var(--a)}
-.bar{display:flex;height:8px;border-radius:8px;overflow:hidden;margin:10px 0 4px;background:var(--l)}.bar i:first-child{background:var(--g)}.bar i:nth-child(2){background:#59627f}.bar i:nth-child(3){background:var(--a)}
-.row{display:flex;justify-content:space-between;gap:8px}.w{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:right}td:first-child,th:first-child{text-align:left}th{cursor:pointer;color:var(--m)}
-@keyframes in{from{opacity:0;transform:translateY(14px)}}@keyframes grow{from{width:0}}
-.card{animation:in .45s ease both;transition:transform .2s,box-shadow .2s,border-color .2s}.grid>:nth-child(2n){animation-delay:.07s}.grid>:nth-child(3n){animation-delay:.14s}
-button.card:hover{transform:translateY(-4px);box-shadow:0 12px 30px #7c6cff40}.bar i{animation:grow .8s ease both}button{transition:background .2s,transform .1s}button:active{transform:scale(.96)}
-h1{background:linear-gradient(90deg,var(--g),var(--a));-webkit-background-clip:text;color:transparent}.hot{font-size:28px;color:var(--g);font-weight:800}
+:root{color-scheme:dark;--bg:#0a0c10;--s:#12151c;--l:#222733;--t:#f3f5f9;--m:#8b93a5;--g:#3ee6a0;--a:#6d7cff}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--t);font:15px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1240px;margin:auto;padding:40px 24px}h1{font-size:40px;font-weight:800;letter-spacing:-1.5px}h2{font-size:13px;font-weight:600;color:var(--m);margin-bottom:16px}small{color:var(--m)}
+nav,.f{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0}.f{margin:12px 0 28px}
+button,select,input{font:500 14px Inter,system-ui,sans-serif;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:999px;padding:10px 18px}
+button{cursor:pointer;transition:.2s}button.on{background:var(--t);color:var(--bg)}:focus-visible{outline:2px solid var(--a)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+.card{display:block;background:var(--s);border:1px solid var(--l);border-radius:20px;padding:26px;width:100%;text-align:left;animation:in .4s ease both}
+button.card{border-radius:20px;padding:24px}button.card:hover{border-color:var(--a);transform:translateY(-3px)}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.bar{display:flex;gap:3px;height:6px;margin:12px 0 8px}.bar i{border-radius:6px}.bar i:first-child{background:var(--g)}.bar i:nth-child(2){background:#3a4153}.bar i:nth-child(3){background:var(--a)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}.esc{width:32px;height:32px;object-fit:contain;vertical-align:middle;margin:0 8px}
+.hero{text-align:center;margin:24px 0;padding:40px 20px}.hero .t{font-size:clamp(22px,4vw,36px);font-weight:800;letter-spacing:-1px}.hero .esc{width:64px;height:64px;display:block;margin:0 auto 8px}
+.duo{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.top{border-color:var(--g);background:linear-gradient(135deg,#3ee6a01f,var(--s) 60%);margin-bottom:20px}.top .t{font-size:24px;font-weight:800}.hot{font-size:36px;font-weight:800;color:var(--g)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px}.tiles .card{padding:20px}.tiles b{font-size:17px}
+.w{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:14px 12px;border-bottom:1px solid var(--l);text-align:right}td:first-child,th:first-child{text-align:left}th{cursor:pointer;color:var(--m);font-weight:500}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.esc{width:28px;height:28px;object-fit:contain;vertical-align:middle;margin:0 6px}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="s">🔥 Stakazos</button><button data-v="x">⚠️ Errores de cuota</button><button data-v="j">Jugadores</button></nav>
@@ -30,34 +32,63 @@ const bar=(...v)=>`<div class="bar">${v.map(x=>`<i style="width:${x/(v.reduce((a
 const n=x=>x==null?'-':x;
 function cmp(t,a,b){return `<div class="row"><b>${n(a)}</b><small>${t}</small><b>${n(b)}</b></div>${a==null||b==null?'':bar(a,0,b)}`}
 const per=e=>e&&$('p').value?{...e,...e.u10}:e;
-// Total esperado del partido y línea con al menos un 60 %. Cuota justa = 1 / probabilidad.
+// Total esperado y línea con al menos un 60 %. Cuota justa = 1 / probabilidad.
 function lineas(a,b){
-  if(!a||!b)return '<p>Sin datos suficientes.</p>';
+  if(!a||!b)return [];
   const out=[];
-  for(const [k,t] of [['gf','Goles'],['corners','Córners'],['amarillas','Tarjetas amarillas'],['puerta','Tiros a puerta'],['faltas','Faltas']]){
+  for(const [k,t] of [['gf','goles'],['corners','córners'],['amarillas','amarillas'],['puerta','tiros a puerta'],['faltas','faltas']]){
     if(!a[k]||!b[k])continue;
     const L=(a[k][0]+a[k][1]+b[k][0]+b[k][1])/2;
-    let term=Math.exp(-L),acum=term,mejor=null;
+    let term=Math.exp(-L),acum=term,m=null;
     for(let i=0;i<60;i++){
-      const lin=i+.5;
-      for(const [tipo,pr] of [['Más de',1-acum],['Menos de',acum]])
-        if(pr>=.6&&(!mejor||pr<mejor.pr))mejor={tipo,lin,pr};
+      for(const [tipo,pr] of [['Más de',1-acum],['Menos de',acum]]) if(pr>=.6&&(!m||pr<m.pr))m={txt:`${tipo} ${i+.5} ${t}`,pr,L};
       term*=L/(i+1);acum+=term;
     }
-    if(mejor)out.push(`<p><b>${mejor.tipo} ${mejor.lin} ${t.toLowerCase()}</b><br><small>Esperado ${L.toFixed(1)} · probabilidad ${Math.round(mejor.pr*100)} % · solo interesa a cuota mayor de ${(1/mejor.pr).toFixed(2)}</small></p>`);
+    if(m)out.push(m);
   }
-  return out.join('')||'<p>Sin datos suficientes.</p>';
+  return out;
+}
+// Top 1: la opción con cuota real y mayor valor estimado
+// Probabilidad de superar una línea x,5 con un total esperado L (Poisson)
+const masDe=(L,linea)=>{let t=Math.exp(-L),s=t;for(let i=1;i<=Math.floor(linea);i++){t*=L/i;s+=t}return 1-s};
+function extras(p){
+  const a=per(p.local.est),b=per(p.visitante.est),out=[];
+  for(const x of p.extra||[]){
+    if(x.g==='btts'){const pr=x.tipo==='yes'?p.btts:100-p.btts;out.push(['Ambos marcan: '+(x.tipo==='yes'?'sí':'no'),pr,x.cuota]);continue}
+    if(x.linea%1!==.5||(x.g==='gf'&&x.linea===2.5)||(x.tipo!=='over'&&x.tipo!=='under'))continue;
+    let L=p.xg[0]+p.xg[1];
+    if(x.g!=='gf'){if(!a?.[x.g]||!b?.[x.g])continue;L=(a[x.g][0]+a[x.g][1]+b[x.g][0]+b[x.g][1])/2}
+    const pr=Math.round((x.tipo==='over'?masDe(L,x.linea):1-masDe(L,x.linea))*100);
+    out.push([`${x.tipo==='over'?'Más':'Menos'} de ${x.linea} ${{gf:'goles',corners:'córners',amarillas:'tarjetas'}[x.g]}`,pr,x.cuota]);
+  }
+  return out;
+}
+function top1(p){
+  const c=p.cuotas||{};
+  const o=[['Gana '+p.local.nombre,p.p[0],c[1]],['Empate',p.p[1],c.X],['Gana '+p.visitante.nombre,p.p[2],c[2]],['Más de 2,5 goles',p.o25,c.mas],['Menos de 2,5 goles',100-p.o25,c.menos],...extras(p)]
+    .filter(x=>x[2]&&x[2]<=5&&x[1]>=35).map(([t,pr,q])=>({t,pr,q,v:pr/100*q-1})).sort((a,b)=>(a.v>.25)-(b.v>.25)||b.v-a.v)[0];
+  if(!o||o.v<=0)return '<div class="card top"><h2>★ TOP 1</h2><div class="t">Sin apuesta con valor</div><small>No hay cuotas o ninguna compensa según el modelo.</small></div>';
+  return `<div class="card top"><h2>★ TOP 1 · ${c.bet365?'BET365':'CUOTA DE FUENTE SECUNDARIA'}</h2><div class="row"><div class="t">${o.t}</div><div class="hot">${o.q.toFixed(2)}</div></div><small>Modelo ${o.pr} % · valor estimado +${Math.round(o.v*100)} %${o.v>.25?' · tan alto que probablemente falle el modelo':''}</small></div>`;
+}
+// football-data.co.uk frente a ESPN (temporada completa). ⚠️ = difieren más de un 15 %
+function contraste(p){
+  const filas=[p.local,p.visitante].filter(q=>q.espn).map(q=>`<p><b>${q.nombre}</b></p>`+[['tiros','Tiros'],['puerta','A puerta'],['faltas','Faltas'],['amarillas','Amarillas'],['fueras','Fueras de juego']].map(([k,t])=>{
+    const x=q.est?.[k]?.[0],y=q.espn[k],mal=x!=null&&Math.abs(x-y)>Math.max(.3,x*.15);
+    return `<div class="row"><small>${t}</small><span>${x??'-'} · ESPN ${y}${mal?' ⚠️':''}</span></div>`}).join('')).join('');
+  return filas?`<div class="card"><h2>CONTRASTE ENTRE FUENTES</h2>${filas}</div>`:'';
 }
 function ficha(p){
-  const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est);
-  return `<button id="back">Volver</button><h2>${esc(A)}${A.nombre} - ${B.nombre}${esc(B)}</h2><small>${p.liga}, ${new Date(p.fecha).toLocaleString('es-ES')}</small>
-<div class="grid"><div class="card"><h2>Predicción</h2>${bar(...p.p)}<div class="row"><span>${p.p[0]} %</span><span>Empate ${p.p[1]} %</span><span>${p.p[2]} %</span></div>
-<p>${p.cuotas?`Cuotas ${p.cuotas.bet365?'Bet365':'(fuente secundaria)'}: ${p.cuotas[1]??'-'} / ${p.cuotas.X??'-'} / ${p.cuotas[2]??'-'} · +2,5: ${p.cuotas.mas??'-'} · -2,5: ${p.cuotas.menos??'-'}`:'Sin cuotas todavía'}</p>
-<p>Más de 1,5: ${p.o15} %<br>Más de 2,5: ${p.o25} %<br>Más de 3,5: ${p.o35} %<br>Ambos marcan: ${p.btts} %<br>Marcadores probables: ${p.marcadores.join(', ')}</p></div>
-<div class="card"><h2>Apuestas de interés</h2>${lineas(a,b)}<small>Estimación a partir de promedios; no considera árbitro ni bajas.</small></div>
-<div class="card"><h2>Forma</h2>${cmp('Goles esperados (modelo)',...p.xg)}${cmp('Elo',A.elo,B.elo)}<p>${A.forma.join(' ')||'-'} / ${B.forma.join(' ')||'-'}</p></div>
-<div class="card"><h2>Promedios a favor</h2>${a&&b?M.map(([k,t])=>cmp(t,a[k]?.[0],b[k]?.[0])).join(''):'<p>Sin estadísticas para este partido.</p>'}</div>
-<div class="card"><h2>Promedios en contra</h2>${a&&b?M.map(([k,t])=>cmp(k==='faltas'?'Faltas recibidas':t,a[k]?.[1],b[k]?.[1])).join(''):'<p>Sin estadísticas.</p>'}</div></div>`;
+  const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),c=p.cuotas||{};
+  const caja=(t,v,s='')=>`<div class="card"><small>${t}</small><div><b>${v}</b></div><small>${s}</small></div>`;
+  const stats=i=>a&&b?M.map(([k,t])=>cmp(i&&k==='faltas'?'Faltas recibidas':t,a[k]?.[i],b[k]?.[i])).join(''):'<p>Sin estadísticas.</p>';
+  return `<button id="back">← Volver</button>
+<div class="card hero"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{dateStyle:'full',timeStyle:'short'})}</small><div class="duo"><div class="t">${esc(A)}${A.nombre}</div><small>vs</small><div class="t">${esc(B)}${B.nombre}</div></div>${bar(...p.p)}<div class="row"><b>${p.p[0]} %</b><small>Empate ${p.p[1]} %</small><b>${p.p[2]} %</b></div></div>
+${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
+${top1(p)}
+<h2>CUOTAS</h2><div class="tiles">${caja(A.nombre,c[1]??'-')}${caja('Empate',c.X??'-')}${caja(B.nombre,c[2]??'-')}${caja('Más de 2,5',c.mas??'-')}${caja('Menos de 2,5',c.menos??'-')}</div>
+<h2>APUESTAS DE INTERÉS</h2><div class="tiles">${lineas(a,b).map(m=>caja('Esperado '+m.L.toFixed(1),m.txt,`${Math.round(m.pr*100)} % · interesa a cuota mayor de ${(1/m.pr).toFixed(2)}`)).join('')||caja('Sin datos','-')}</div>
+<div class="grid"><div class="card"><h2>MODELO</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small><b>${v} %</b></div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><b>${A.forma.join(' ')||'-'}</b><small>Forma</small><b>${B.forma.join(' ')||'-'}</b></div></div>
+${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
 }
 // Valor = probabilidad del modelo x cuota - 1. Además los promedios deben apuntar en la misma dirección.
 function stakazos(l,q,raro){
@@ -107,6 +138,7 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).th
   $('p').oninput=()=>pinta();
   ['l','q','d'].forEach(i=>$(i).oninput=()=>{sel=null;pinta()});
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
+  const k=d.control;if(k)$('u').textContent+=` Control de datos: ${k.revisados-k.errores.length} de ${k.revisados} equipos cuadran entre dos fuentes.`;
   pinta();
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
