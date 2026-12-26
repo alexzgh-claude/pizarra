@@ -108,3 +108,21 @@ else try{
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
   console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
+
+// Registro de picks: se apunta uno por partido antes de jugarse (no se cambia después) y se liquida con el resultado
+{
+  const leer=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
+  const D=leer('docs/data.json'), H=leer('docs/historial.json',{}), P=leer('docs/picks.json',{});
+  for(const p of D.partidos){
+    const c=p.cuotas; if(!p.p||P[p.id]||!c?.bet365||Date.parse(p.fecha)<Date.now()) continue;
+    const m=[['1',p.p[0],c[1]],['X',p.p[1],c.X],['2',p.p[2],c[2]],['mas',p.o25,c.mas],['menos',100-p.o25,c.menos]]
+      .map(([k,pr,q])=>({k,pr,q,v:pr/100*q-1})).filter(x=>x.q&&x.pr>=40&&x.v>=.05&&x.v<=.25).sort((a,b)=>b.v-a.v)[0];
+    if(m) P[p.id]={fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,k:m.k,cuota:m.q};
+  }
+  for(const [id,x] of Object.entries(P)){
+    const r=H[id]?.marcador; if(x.ok!=null||!r) continue;
+    const [a,b]=r.split('-').map(Number);
+    x.ok={1:a>b,X:a===b,2:a<b,mas:a+b>2,menos:a+b<3}[x.k];
+  }
+  fs.writeFileSync('docs/picks.json',JSON.stringify(P));
+}
