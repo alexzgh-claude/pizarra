@@ -79,7 +79,7 @@ async function estadisticas(code){
   const out={};
   for(const [id,v] of Object.entries(votos)){
     const nom=Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];
-    const jug=filas.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom), e={j:jug.length};
+    const jug=filas.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom), e={j:jug.length,nom};
     for(const [k,[h,a]] of Object.entries(col)){
       let favor=0,contra=0,n=0;
       for(const f of jug){
@@ -126,6 +126,18 @@ for(const [code,liga] of Object.entries(LIGAS)){
     hist[m.id]={liga,fecha:m.utcDate,partido:`${base.local.nombre} - ${base.visitante.nombre}`,p:pred.p};
   }
 }
+// Cuotas de Bet365 de los próximos partidos (foto de football-data.co.uk, no en directo)
+try{
+  const r=await fetch('https://www.football-data.co.uk/fixtures.csv');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const [cab,...lin]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(l=>l.split(','));
+  const filas=lin.map(l=>Object.fromEntries(cab.map((c,i)=>[c,l[i]])));
+  for(const p of partidos){
+    const f=filas.find(f=>f.HomeTeam===p.local.est?.nom&&f.AwayTeam===p.visitante.est?.nom);
+    if(f) p.cuotas={1:+f.B365H,X:+f.B365D,2:+f.B365A,mas:+f['B365>2.5'],menos:+f['B365<2.5']};
+  }
+  console.log('Partidos con cuota:',partidos.filter(p=>p.cuotas).length);
+}catch(e){console.log('Sin cuotas',e.message)}
 partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
