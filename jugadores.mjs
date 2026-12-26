@@ -9,24 +9,27 @@ const dia=x=>x.toISOString().slice(0,10).replaceAll('-','');
 let nuevos=0;
 for(const code of Object.keys(LIGAS)){
   const base=`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}`;
-  try{
-    // mes a mes, para no superar el límite de partidos por respuesta
-    for(let m=new Date(Date.UTC(año,7,1));m<=d;m=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1))){
-      const fin=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0));
-      const {events=[]}=await get(`${base}/scoreboard?dates=${dia(m)}-${dia(fin)}&limit=200`);
-      for(const e of events){
-        if(cache[e.id]?.fecha||!e.status?.type?.completed) continue;
-        const s=await get(`${base}/summary?event=${e.id}`);
-        const filas=[];
-        for(const t of s.rosters||[]) for(const p of t.roster||[]){
+  // día a día: ESPN rechaza (HTTP 400) la consulta por rangos
+  let fallos=0;
+  const fallo=(u,e)=>{if(fallos++<3)console.log('Jugadores, fallo:',e.message,u)};
+  for(let t=Date.UTC(año,7,1);t<=Date.now()&&fallos<20;t+=864e5){
+    const lista=`${base}/scoreboard?dates=${dia(new Date(t))}`;
+    let events=[];
+    try{events=(await get(lista)).events||[]}catch(e){fallo(lista,e)}
+    for(const e of events){
+      if(cache[e.id]?.fecha||!e.status?.type?.completed) continue;
+      const u=`${base}/summary?event=${e.id}`;
+      try{
+        const s=await get(u), filas=[];
+        for(const q of s.rosters||[]) for(const p of q.roster||[]){
           const st=Object.fromEntries((p.stats||[]).map(x=>[x.name,x.value]));
-          if(st.appearances) filas.push([p.athlete.id,p.athlete.displayName,t.team.displayName,...K.map(k=>st[k]??0)]);
+          if(st.appearances) filas.push([p.athlete.id,p.athlete.displayName,q.team.displayName,...K.map(k=>st[k]??0)]);
         }
         if(filas.length){cache[e.id]={liga:LIGAS[code],fecha:e.date||'0',filas};nuevos++}
-        await new Promise(ok=>setTimeout(ok,150));
-      }
+      }catch(err){fallo(u,err)}
     }
-  }catch(e){console.log('Jugadores, fallo en',code,e.message)}
+    await new Promise(ok=>setTimeout(ok,120));
+  }
 }
 const J={};
 for(const {liga,filas} of Object.values(cache).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))) for(const [id,nombre,equipo,...v] of filas){
