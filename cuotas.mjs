@@ -10,6 +10,38 @@ const get=async(ruta,q)=>{
 const limpia=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
 const parecido=(a,b)=>limpia(a).some(x=>limpia(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 
+// Control: partidos y goles deben coincidir entre football-data.org y football-data.co.uk
+{
+  const D=JSON.parse(fs.readFileSync('docs/data.json')), vistos=new Map();
+  for(const p of D.partidos) for(const q of [p.local,p.visitante]){
+    const e=q.est; if(!e?.gf) continue;
+    const ok=e.j===q.j&&Math.abs(e.gf[0]*e.j-q.gf)<.6&&Math.abs(e.gf[1]*e.j-q.gc)<.6;
+    q.fiable=ok; vistos.set(q.nombre,ok?null:`${q.nombre}: ${q.j} partidos y ${q.gf}-${q.gc} frente a ${e.j} y ${Math.round(e.gf[0]*e.j)}-${Math.round(e.gf[1]*e.j)}`);
+  }
+  D.control={revisados:vistos.size,errores:[...vistos.values()].filter(Boolean)};
+  console.log('Control de datos:',D.control.revisados,'equipos,',D.control.errores.length,'discrepancias',D.control.errores);
+  fs.writeFileSync('docs/data.json',JSON.stringify(D));
+}
+// Segunda fuente: medias por equipo sumando las estadísticas de jugadores de ESPN
+if(fs.existsSync('docs/jugadores-cache.json')){
+  const D=JSON.parse(fs.readFileSync('docs/data.json')), C=JSON.parse(fs.readFileSync('docs/jugadores-cache.json')), E={};
+  // columnas tras id, nombre, equipo: faltas, recibidas, fueras de juego, tiros, a puerta, goles, asist., amarillas
+  const col={faltas:3,fueras:5,tiros:6,puerta:7,amarillas:10};
+  for(const [ev,{liga,filas}] of Object.entries(C)) for(const f of filas){
+    const t=(E[liga]??={})[f[2]]??={partidos:new Set(),suma:{}};
+    t.partidos.add(ev); for(const [k,i] of Object.entries(col)) t.suma[k]=(t.suma[k]||0)+f[i];
+  }
+  let n=0;
+  for(const p of D.partidos) for(const q of [p.local,p.visitante]){
+    const puntos=nom=>limpia(q.nombre).filter(x=>limpia(nom).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5)))).length;
+    const [a,b]=Object.entries(E[p.liga]||{}).map(([nom,t])=>[puntos(nom),t]).sort((x,y)=>y[0]-x[0]);
+    if(!a?.[0]||a[0]===b?.[0]) continue; // sin coincidencia clara, no se compara
+    const t=a[1], j=t.partidos.size;
+    q.espn={j,...Object.fromEntries(Object.entries(t.suma).map(([k,v])=>[k,+(v/j).toFixed(2)]))}; n++;
+  }
+  console.log('Contraste con ESPN: equipos emparejados',n);
+  fs.writeFileSync('docs/data.json',JSON.stringify(D));
+}
 if(!KEY) console.log('Bet365: falta el secreto ODDS_KEY');
 else try{
   const D=JSON.parse(fs.readFileSync('docs/data.json'));
@@ -20,7 +52,7 @@ else try{
   console.log('Mercado de goles:',total?.marketName||'no encontrado');
   const dia=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
   const fx=await get('fixtures',{sportId:10,from:dia(0),to:dia(8)});
-  let n=0;
+  let n=0; const usados=new Set();
   for(const [liga,id] of Object.entries(TORNEOS)){
     try{
       const odds=await get('odds-by-tournaments',{tournamentIds:id,bookmaker:'bet365'});
@@ -32,10 +64,23 @@ else try{
         const precio=(mk,out)=>{const x=m[mk]?.outcomes?.[out]?.players?.['0'];return x&&x.active!==false?x.price:null};
         const sale=nombre=>total?.outcomes?.find(x=>new RegExp(nombre,'i').test(x.outcomeName))?.outcomeId;
         p.cuotas={1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),bet365:new Date().toISOString()};
+        p.extra=[];
+        for(const [mk,v] of Object.entries(m)){
+          const info=M.find(x=>String(x.marketId)===mk); if(!info) continue;
+          const nom=info.marketName;
+          if(/half|team|asian|player|1st|2nd|home|away|race|exact|range|odd\/|minute/i.test(nom)) continue;
+          const g=/corner/i.test(nom)?'corners':/card|booking/i.test(nom)?'amarillas':/both teams/i.test(nom)?'btts':/over.?under|total/i.test(nom)?'gf':null;
+          if(!g) continue; usados.add(nom);
+          for(const o of info.outcomes||[]){
+            const cuota=precio(mk,o.outcomeId), tipo=(o.outcomeName.match(/over|under|yes|no/i)||[])[0]?.toLowerCase();
+            if(cuota&&tipo) p.extra.push({g,tipo,linea:+info.handicap,cuota});
+          }
+        }
         n++;
       }
     }catch(e){console.log('Bet365',liga,e.message)}
   }
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
   console.log('Partidos con cuota de Bet365:',n);
+  console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
