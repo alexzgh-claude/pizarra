@@ -100,9 +100,9 @@ for(const [code,liga] of Object.entries(LIGAS)){
   const matches=DATOS[code];
   let EST={};
   try{EST=await estadisticas(code)}catch(e){console.log('Sin estadísticas de',code,e.message)}
-  const nombres={};
-  for(const m of matches) for(const q of [m.homeTeam,m.awayTeam]) if(q.id) nombres[q.id]=q.shortName||q.name;
-  for(const [id,e] of Object.entries(EST)) equipos.push({liga,nombre:nombres[id],...e});
+  const nombres={}, escudos={};
+  for(const m of matches) for(const q of [m.homeTeam,m.awayTeam]) if(q.id){nombres[q.id]=q.shortName||q.name;escudos[q.id]=q.crest}
+  for(const [id,e] of Object.entries(EST)) equipos.push({liga,nombre:nombres[id],escudo:escudos[id],...e});
   const fin=matches.filter(m=>m.status==='FINISHED').sort((a,b)=>a.utcDate.localeCompare(b.utcDate));
   const T={}, team=id=>T[id]??={j:0,gf:0,gc:0,pts:0,btts:0,cero:0,o25:0,forma:[],elo:1500};
   let gl=0,gv=0;

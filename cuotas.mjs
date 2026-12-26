@@ -69,7 +69,7 @@ else try{
     for(const mk of Object.keys(m)){
       const info=M.find(x=>String(x.marketId)===mk); if(!info) continue;
       const nom=info.marketName;
-      const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas'}[nom.toLowerCase()]
+      const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas','shots - over under full time':'tiros'}[nom.toLowerCase()]
         ||(/^both teams to score( full time)?$/i.test(nom)?'btts':null);
       if(!g) continue; usados.add(nom);
       for(const o of info.outcomes||[]){
@@ -79,6 +79,7 @@ else try{
     }
     return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
   };
+  const deJugador=new Set();
   for(const casa of ['bet365',wina].filter(Boolean)){
     let n=0;
     try{
@@ -88,8 +89,13 @@ else try{
         const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.[casa]?.markets;
         if(!f||!m) continue;
         const liga=Object.keys(TORNEOS).find(k=>TORNEOS[k]===o.tournamentId);
-        const p=D.partidos.find(p=>(!liga||p.liga===liga)&&Math.abs(Date.parse(p.fecha)-Date.parse(f.startTime))<72e5&&(parecido(p.local.nombre,f.participant1Name)||parecido(p.visitante.nombre,f.participant2Name)));
+        // se elige el partido que más coincide; si hay empate no se asigna ninguno
+        const cand=D.partidos.filter(p=>(!liga||p.liga===liga)&&Math.abs(Date.parse(p.fecha)-Date.parse(f.startTime))<72e5)
+          .map(p=>[+parecido(p.local.nombre,f.participant1Name)+ +parecido(p.visitante.nombre,f.participant2Name),p]).sort((x,y)=>y[0]-x[0]);
+        const p=cand[0]?.[0]&&cand[0][0]!==cand[1]?.[0]?cand[0][1]:null;
         if(!p) continue;
+        // solo para saber qué mercados de jugador devuelve la casa
+        for(const mk of Object.keys(m)){const i=M.find(x=>String(x.marketId)===mk);if(i&&(/player|scorer/i.test(i.marketName)||Object.values(m[mk].outcomes||{}).some(o=>Object.keys(o.players||{}).some(k=>k!=='0'))))deJugador.add(i.marketName)}
         const {extra,...c}=leer(p,m);
         if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
         else p.winamax={...c,extra};
@@ -98,6 +104,7 @@ else try{
     }catch(e){console.log(casa,e.message)}
     console.log('Partidos con cuota de',casa+':',n);
   }
+  console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
   console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
