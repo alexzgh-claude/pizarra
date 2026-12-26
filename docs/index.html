@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0a0c10;--s:#12151c;--l:#222733;--t:#f3f5f9;--m:#8b93a5;--g:#3ee6a0;--a:#6d7cff}
 *{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--t);font:15px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:1240px;margin:auto;padding:40px 24px}h1{font-size:40px;font-weight:800;letter-spacing:-1.5px}h2{font-size:13px;font-weight:600;color:var(--m);margin-bottom:16px}small{color:var(--m)}
+main{max-width:1240px;margin:auto;padding:40px 24px}h1{font-size:40px;font-weight:800;letter-spacing:-1.5px}h2{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.4px;margin:28px 0 16px;line-height:1.3}.card>h2{margin-top:0;font-size:20px}.card>h2::after,main h2::after{content:'';display:block;width:36px;height:3px;border-radius:3px;margin-top:6px;background:linear-gradient(90deg,var(--g),var(--a))}small{color:var(--m)}
 nav,.f{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0}.f{margin:12px 0 28px}
 button,select,input{font:500 14px Inter,system-ui,sans-serif;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:999px;padding:10px 18px}
 button{cursor:pointer;transition:.2s}button.on{background:var(--t);color:var(--bg)}:focus-visible{outline:2px solid var(--a)}
@@ -93,12 +93,15 @@ function comparar(p){
 }
 let tab='r';
 const SEC=[['r','Resumen'],['gf','Goles'],['corners','Córners'],['amarillas','Tarjetas'],['tiros','Tiros'],['puerta','A puerta'],['faltas','Faltas'],['fueras','Fueras de juego']];
+const memo=new Map();
 function jugadoresDe(q,liga){
+  const clave=liga+q.nombre;if(J&&memo.has(clave))return memo.get(clave);
   const J2=(J||[]).filter(j=>j.liga===liga);
   const palabras=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
   const puntos=e=>palabras(q.nombre).filter(x=>palabras(e).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5)))).length;
   const [a,b]=[...new Set(J2.map(j=>j.equipo))].map(e=>[puntos(e),e]).sort((x,y)=>y[0]-x[0]);
-  return a?.[0]&&a[0]!==b?.[0]?J2.filter(j=>j.equipo===a[1]):[];
+  const res=a?.[0]&&a[0]!==b?.[0]?J2.filter(j=>j.equipo===a[1]):[];
+  if(J)memo.set(clave,res);return res;
 }
 // Sección de una estadística: promedios, esperado del modelo, líneas y jugadores
 function seccion(p,k){
@@ -172,7 +175,7 @@ function stakazos(l,q,raro){
   const t=D.prueba,aviso=!t||t.modelo>=t.base?'<p><b>Aviso: el modelo no ha demostrado mejorar la referencia. No te fíes de estos picks.</b></p>':'';
   return `${aviso}<small>${raro?'Probabilidad alta y cuota alta que no entran en Stakazos. Lo más probable es que falle el modelo (bajas, rotaciones), no la casa.':'Picks donde el modelo y los promedios coinciden y la cuota de Bet365 parece alta.'} No son apuestas seguras: el error puede estar en el modelo. Comprueba la cuota antes de apostar. +18.</small><div class="grid">${picks.slice(0,12).map(x=>`<div class="card"><small>${x.p.liga} · ${new Date(x.p.fecha).toLocaleDateString('es-ES')}</small><div>${esc(x.p.local)}${x.p.local.nombre} - ${x.p.visitante.nombre}${esc(x.p.visitante)}</div><h2>${x.t}</h2><div class="row"><span class="hot">${x.cuota.toFixed(2)}</span><span>Modelo ${x.prob} %<br><small>Valor estimado +${Math.round(x.v*100)} %</small></span></div></div>`).join('')||'<p>Hoy no hay ningún pick que cumpla las condiciones, o no hay cuotas publicadas todavía.</p>'}</div>`;
 }
-const esc=t=>t.escudo?`<img class="esc" src="${t.escudo}" alt="">`:'';
+const esc=t=>t.escudo?`<img class="esc" loading="lazy" decoding="async" src="${t.escudo}" alt="">`:'';
 let J=null,oj=0;
 const CJ=['Faltas cometidas','Faltas recibidas','Fueras de juego','Tiros','A puerta','Goles','Asistencias','Amarillas','Rojas'];
 function jugadores(l,q){
@@ -214,14 +217,16 @@ function pinta(){
   document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});
 }
 onpopstate=()=>{sel=null;if(D)pinta()};
+if(location.hash==='#partido')history.replaceState({},'',location.pathname);
 Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([d,h])=>{
   D=d;const hechos=Object.values(h).filter(x=>x.real!=null),t=d.prueba;
   const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
   $('u').textContent='Actualizado: '+new Date(d.actualizado).toLocaleString('es-ES')+'. Modelo orientativo, sin garantías.'+(t?` Prueba con ${t.n} partidos: error ${t.modelo.toFixed(3)} frente a ${t.base.toFixed(3)} de referencia.`:'')+(hechos.length?` Aciertos: ${ok} de ${hechos.length}.`:'');
   new Set([...d.partidos,...(d.equipos||[])].map(x=>x.liga)).forEach(x=>$('l').add(new Option(x,x)));
   $('p').oninput=()=>pinta();
-  ['l','q','d'].forEach(i=>$(i).oninput=()=>{sel=null;pinta()});
-  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
+  let espera;$('q').oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{sel=null;pinta()},180)};
+  ['l','d'].forEach(i=>$(i).oninput=()=>{sel=null;pinta()});
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;if(location.hash)history.replaceState({},'',location.pathname);document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
   const k=d.control;if(k)$('u').textContent+=` Control de datos: ${k.revisados-k.errores.length} de ${k.revisados} equipos cuadran entre dos fuentes.`;
   pinta();
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
