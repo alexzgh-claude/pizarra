@@ -7,16 +7,16 @@ const hist=read('docs/historial.json',{}), partidos=[], ahora=Date.now();
 const pois=(l,k)=>{let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p};
 
 // Pondera más lo reciente (vida media 90 días), separa casa y fuera y corrige marcadores bajos (Dixon-Coles).
-function predecir(previas,hid,aid,cuando){
+function predecir(previas,hid,aid,cuando,cfg){
   let W=0,L=0,V=0;const h={j:0,f:0,c:0},a={j:0,f:0,c:0};
   for(const m of previas){
-    const w=.5**((cuando-Date.parse(m.utcDate))/(90*864e5)),x=m.score.fullTime.home,y=m.score.fullTime.away;
+    const w=.5**((cuando-Date.parse(m.utcDate))/(cfg.vida*864e5)),x=m.score.fullTime.home,y=m.score.fullTime.away;
     W+=w;L+=w*x;V+=w*y;
     if(m.homeTeam.id===hid){h.j+=w;h.f+=w*x;h.c+=w*y}
     if(m.awayTeam.id===aid){a.j+=w;a.f+=w*y;a.c+=w*x}
   }
-  const mL=W?L/W:1.5,mV=W?V/W:1.2,k=5,fz=(g,j,med)=>(g+k*med)/(j+k)/med;
-  const lh=mL*fz(h.f,h.j,mL)*fz(a.c,a.j,mL), la=mV*fz(a.f,a.j,mV)*fz(h.c,h.j,mV),rho=-.1;
+  const mL=W?L/W:1.5,mV=W?V/W:1.2,k=cfg.k,fz=(g,j,med)=>(g+k*med)/(j+k)/med;
+  const lh=mL*fz(h.f,h.j,mL)*fz(a.c,a.j,mL), la=mV*fz(a.f,a.j,mV)*fz(h.c,h.j,mV),rho=cfg.rho;
   const P=[0,0,0];let o15=0,o25=0,o35=0,btts=0,tot=0;const s=[];
   for(let i=0;i<11;i++)for(let j=0;j<11;j++){
     const tau=i+j===0?1-lh*la*rho:i===0&&j===1?1+lh*rho:i===1&&j===0?1+la*rho:i===1&&j===1?1-rho:1;
@@ -29,10 +29,77 @@ function predecir(previas,hid,aid,cuando){
 }
 const prueba={n:0,modelo:0,base:0};
 
-for(const [code,liga] of Object.entries(LIGAS)){
+const DATOS={}, casos=[];
+const res=q=>{const {home:x,away:y}=q.score.fullTime;return x>y?0:x===y?1:2};
+const brier=(p,m)=>p.reduce((t,v,i)=>t+(v-(i===res(m)))**2,0);
+for(const code of Object.keys(LIGAS)){
   const r=await fetch(`https://api.football-data.org/v4/competitions/${code}/matches`,{headers:{'X-Auth-Token':TOKEN}});
   if(!r.ok) throw new Error(`${code}: HTTP ${r.status}`);
-  const {matches}=await r.json();
+  DATOS[code]=(await r.json()).matches;
+  const fin=DATOS[code].filter(m=>m.status==='FINISHED');
+  for(const m of fin){
+    const prev=fin.filter(q=>Date.parse(q.utcDate)<Date.parse(m.utcDate));
+    if(prev.length>=40) casos.push({m,prev});
+  }
+  await new Promise(ok=>setTimeout(ok,7000));
+}
+casos.sort((a,b)=>a.m.utcDate.localeCompare(b.m.utcDate));
+const corte=Math.floor(casos.length*.7), ajustar=casos.slice(0,corte), validar=casos.slice(corte);
+const probs=(c,cfg)=>predecir(c.prev,c.m.homeTeam.id,c.m.awayTeam.id,Date.parse(c.m.utcDate),cfg).p.map(v=>v/100);
+const error=(lista,cfg)=>lista.reduce((t,c)=>t+brier(probs(c,cfg),c.m),0)/lista.length;
+let CFG={vida:90,k:5,rho:-.1}, mejor=Infinity;
+if(ajustar.length>=100) for(const vida of [45,90,180,1e5]) for(const k of [3,6,10,15]) for(const rho of [0,-.05,-.1]){
+  const e=error(ajustar,{vida,k,rho}); if(e<mejor){mejor=e;CFG={vida,k,rho};}
+}
+if(validar.length){
+  prueba.n=validar.length;
+  for(const c of validar){
+    const ref=[0,1,2].map(i=>c.prev.filter(q=>res(q)===i).length/c.prev.length);
+    prueba.modelo+=brier(probs(c,CFG),c.m); prueba.base+=brier(ref,c.m);
+  }
+}
+console.log('Parámetros',CFG);
+
+// Estadísticas por equipo (córners, tiros, faltas, tarjetas) de football-data.co.uk
+const CSV={PL:'E0',PD:'SP1',SA:'I1',BL1:'D1',FL1:'F1'}, equipos=[];
+const hoy=new Date(), y0=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
+async function estadisticas(code){
+  const r=await fetch(`https://www.football-data.co.uk/mmz4281/${y0}${y0+1}/${CSV[code]}.csv`);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const [cab,...lin]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(l=>l.split(','));
+  const filas=lin.map(l=>Object.fromEntries(cab.map((c,i)=>[c,l[i]]))).filter(f=>f.HomeTeam);
+  // Los nombres difieren entre fuentes: se emparejan por fecha y resultado
+  const votos={}, voto=(id,n,w)=>{votos[id]??={};votos[id][n]=(votos[id][n]||0)+w};
+  for(const m of DATOS[code].filter(m=>m.status==='FINISHED')){
+    const dia=m.utcDate.slice(0,10).split('-').reverse().join('/');
+    const c=filas.filter(f=>f.Date===dia&&+f.FTHG===m.score.fullTime.home&&+f.FTAG===m.score.fullTime.away);
+    for(const f of c){voto(m.homeTeam.id,f.HomeTeam,1/c.length);voto(m.awayTeam.id,f.AwayTeam,1/c.length)}
+  }
+  const col={gf:['FTHG','FTAG'],tiros:['HS','AS'],puerta:['HST','AST'],corners:['HC','AC'],faltas:['HF','AF'],amarillas:['HY','AY'],rojas:['HR','AR']};
+  const out={};
+  for(const [id,v] of Object.entries(votos)){
+    const nom=Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];
+    const jug=filas.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom), e={j:jug.length};
+    for(const [k,[h,a]] of Object.entries(col)){
+      let favor=0,contra=0,n=0;
+      for(const f of jug){
+        const local=f.HomeTeam===nom, x=f[local?h:a], z=f[local?a:h];
+        if(x!==''&&x!=null&&z!==''&&z!=null){favor+=+x;contra+=+z;n++}
+      }
+      e[k]=n?[+(favor/n).toFixed(2),+(contra/n).toFixed(2)]:null;
+    }
+    out[id]=e;
+  }
+  return out;
+}
+
+for(const [code,liga] of Object.entries(LIGAS)){
+  const matches=DATOS[code];
+  let EST={};
+  try{EST=await estadisticas(code)}catch(e){console.log('Sin estadísticas de',code,e.message)}
+  const nombres={};
+  for(const m of matches) for(const q of [m.homeTeam,m.awayTeam]) if(q.id) nombres[q.id]=q.shortName||q.name;
+  for(const [id,e] of Object.entries(EST)) equipos.push({liga,nombre:nombres[id],...e});
   const fin=matches.filter(m=>m.status==='FINISHED').sort((a,b)=>a.utcDate.localeCompare(b.utcDate));
   const T={}, team=id=>T[id]??={j:0,gf:0,gc:0,pts:0,btts:0,cero:0,o25:0,forma:[],elo:1500};
   let gl=0,gv=0;
@@ -48,28 +115,18 @@ for(const [code,liga] of Object.entries(LIGAS)){
     h.elo+=d;a.elo-=d;
     const p=hist[m.id]; if(p){p.real=x>y?0:x===y?1:2;p.marcador=`${x}-${y}`;}
   }
-  for(const m of fin){
-    const prev=fin.filter(q=>Date.parse(q.utcDate)<Date.parse(m.utcDate));
-    if(prev.length<40) continue;
-    const res=q=>{const {home:x,away:y}=q.score.fullTime;return x>y?0:x===y?1:2};
-    const mod=predecir(prev,m.homeTeam.id,m.awayTeam.id,Date.parse(m.utcDate)).p.map(v=>v/100);
-    const ref=[0,1,2].map(i=>prev.filter(q=>res(q)===i).length/prev.length);
-    const brier=p=>p.reduce((t,v,i)=>t+(v-(i===res(m)))**2,0);
-    prueba.n++;prueba.modelo+=brier(mod);prueba.base+=brier(ref);
-  }
   for(const m of matches){
     const t=Date.parse(m.utcDate);
     if(!['SCHEDULED','TIMED'].includes(m.status)||t<ahora||t>ahora+7*864e5) continue;
     const h=team(m.homeTeam.id),a=team(m.awayTeam.id);
-    const pred=predecir(fin,m.homeTeam.id,m.awayTeam.id,t);
-    const ficha=(q,info)=>({...info,nombre:q.shortName||q.name,elo:Math.round(info.elo)});
+    const pred=predecir(fin,m.homeTeam.id,m.awayTeam.id,t,CFG);
+    const ficha=(q,info)=>({...info,nombre:q.shortName||q.name,elo:Math.round(info.elo),est:EST[q.id]||null});
     const base={id:m.id,liga,fecha:m.utcDate,local:ficha(m.homeTeam,h),visitante:ficha(m.awayTeam,a),...pred};
     partidos.push(base);
     hist[m.id]={liga,fecha:m.utcDate,partido:`${base.local.nombre} - ${base.visitante.nombre}`,p:pred.p};
   }
-  await new Promise(ok=>setTimeout(ok,7000));
 }
 partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
-fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
+fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
 console.log(`${partidos.length} partidos`);
