@@ -1,33 +1,56 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pizarra: análisis de fútbol</title>
-<style>body{background:#0d1210;color:#eef4f0;font:15px/1.5 system-ui;max-width:760px;margin:auto;padding:16px}
-select,input{background:#171e1b;color:inherit;border:1px solid #2b3631;padding:8px;margin:0 8px 8px 0}
-details{border-bottom:1px solid #2b3631;padding:10px 0}summary{cursor:pointer}b,h1{color:#3ddc84}
-small{color:#93a39b}table{width:100%;border-collapse:collapse}td{padding:4px;border-bottom:1px solid #2b3631;text-align:center}</style>
-<h1>Pizarra</h1><small id="u">Cargando…</small><p id="ac"></p>
-<select id="l"><option value="">Todas las ligas</option></select><input id="d" type="date"><input id="q" placeholder="Equipo">
-<div id="v"></div>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--s:#121624;--l:#232a40;--t:#f2f4fb;--m:#8d96b3;--g:#4af2a1;--a:#7c6cff}
+*{box-sizing:border-box;margin:0}body{background:radial-gradient(900px 400px at 80% -100px,#2a2160,transparent),var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:1000px;margin:auto;padding:20px}h1{font-size:34px;letter-spacing:-1px}h2{margin:24px 0 10px;font-size:18px}small{color:var(--m)}
+nav,.f{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button,select,input{font:inherit;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:12px;padding:8px 14px}
+button{cursor:pointer}button.on{background:var(--g);color:#06120c;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:var(--s);border:1px solid var(--l);border-radius:18px;padding:16px;text-align:left;width:100%}button.card:hover{border-color:var(--a)}
+.bar{display:flex;height:8px;border-radius:8px;overflow:hidden;margin:10px 0 4px;background:var(--l)}.bar i:first-child{background:var(--g)}.bar i:nth-child(2){background:#59627f}.bar i:nth-child(3){background:var(--a)}
+.row{display:flex;justify-content:space-between;gap:8px}.w{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:right}td:first-child,th:first-child{text-align:left}th{cursor:pointer;color:var(--m)}
+</style>
+<main><h1>Pizarra</h1><small id="u">Cargando…</small>
+<nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button></nav>
+<div class="f"><select id="l"><option value="">Todas las ligas</option></select><input id="q" placeholder="Buscar equipo"><input id="d" type="date" aria-label="Fecha"></div>
+<div id="v"></div></main>
 <script>
-const $=id=>document.getElementById(id);
-Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([D,H])=>{
-$('u').textContent='Actualizado: '+new Date(D.actualizado).toLocaleString('es-ES')+'. Modelo orientativo, sin garantías.';
-const hechos=Object.values(H).filter(x=>x.real!=null);
-if(hechos.length){
-  const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
-  const brier=hechos.reduce((s,x)=>s+x.p.reduce((t,p,i)=>t+(p/100-(i===x.real))**2,0),0)/hechos.length;
-  $('ac').textContent=`Historial: ${ok} aciertos de ${hechos.length} (${Math.round(ok/hechos.length*100)} %). Error Brier ${brier.toFixed(3)} (menor es mejor).`;
+const $=i=>document.getElementById(i);
+const M=[['gf','Goles'],['tiros','Tiros'],['puerta','Tiros a puerta'],['corners','Córners'],['faltas','Faltas'],['amarillas','Amarillas'],['rojas','Rojas']];
+let D,H,vista='p',sel=null,orden=1;
+const bar=(...v)=>`<div class="bar">${v.map(x=>`<i style="width:${x/(v.reduce((a,b)=>a+b,0)||1)*100}%"></i>`).join('')}</div>`;
+const n=x=>x==null?'-':x;
+function cmp(t,a,b){return `<div class="row"><b>${n(a)}</b><small>${t}</small><b>${n(b)}</b></div>${a==null||b==null?'':bar(a,0,b)}`}
+function ficha(p){
+  const A=p.local,B=p.visitante,a=A.est,b=B.est;
+  return `<button id="back">Volver</button><h2>${A.nombre} - ${B.nombre}</h2><small>${p.liga}, ${new Date(p.fecha).toLocaleString('es-ES')}</small>
+<div class="grid"><div class="card"><h2>Predicción</h2>${bar(...p.p)}<div class="row"><span>${p.p[0]} %</span><span>Empate ${p.p[1]} %</span><span>${p.p[2]} %</span></div>
+<p>Más de 1,5: ${p.o15} %<br>Más de 2,5: ${p.o25} %<br>Más de 3,5: ${p.o35} %<br>Ambos marcan: ${p.btts} %<br>Marcadores probables: ${p.marcadores.join(', ')}</p></div>
+<div class="card"><h2>Forma</h2>${cmp('Goles esperados (modelo)',...p.xg)}${cmp('Elo',A.elo,B.elo)}<p>${A.forma.join(' ')||'-'} / ${B.forma.join(' ')||'-'}</p></div>
+<div class="card"><h2>Promedios a favor</h2>${a&&b?M.map(([k,t])=>cmp(t,a[k]?.[0],b[k]?.[0])).join(''):'<p>Sin estadísticas para este partido.</p>'}</div>
+<div class="card"><h2>Promedios en contra</h2>${a&&b?M.map(([k,t])=>cmp(k==='faltas'?'Faltas recibidas':t,a[k]?.[1],b[k]?.[1])).join(''):'<p>Sin estadísticas.</p>'}</div></div>`;
 }
-const t=D.prueba;
-if(t)$('ac').textContent+=` Prueba con ${t.n} partidos pasados: error del modelo ${t.modelo.toFixed(3)}, referencia simple ${t.base.toFixed(3)}. ${t.modelo<t.base?'El modelo mejora la referencia.':'El modelo NO mejora la referencia.'}`;
-for(const l of new Set(D.partidos.map(p=>p.liga)))$('l').add(new Option(l,l));
-const pinta=()=>{
-  const l=$('l').value,d=$('d').value,q=$('q').value.toLowerCase();
-  $('v').innerHTML=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q)).map(p=>{
-    const A=p.local,B=p.visitante,f=(n,a,b)=>`<tr><td>${a}</td><td><small>${n}</small></td><td>${b}</td></tr>`,m=(t,k)=>t.j?(t[k]/t.j).toFixed(2):'-';
-    return `<details><summary>${A.nombre} - ${B.nombre} <b>${p.p.join(' / ')} %</b><br><small>${p.liga}, ${new Date(p.fecha).toLocaleString('es-ES')}</small></summary>
-<p>Más de 1,5: <b>${p.o15} %</b>. Más de 2,5: <b>${p.o25} %</b>. Más de 3,5: <b>${p.o35} %</b>. Ambos marcan: <b>${p.btts} %</b>. Marcadores probables: ${p.marcadores.join(', ')}.</p>
-<table>${f('Goles esperados (modelo)',...p.xg)}${f('Elo',A.elo,B.elo)}${f('Partidos',A.j,B.j)}${f('Forma',A.forma.join(' '),B.forma.join(' '))}${f('Puntos por partido',m(A,'pts'),m(B,'pts'))}${f('Goles a favor',m(A,'gf'),m(B,'gf'))}${f('Goles en contra',m(A,'gc'),m(B,'gc'))}${f('Porterías a cero',A.cero,B.cero)}${f('Partidos con ambos marcan',A.btts,B.btts)}${f('Partidos con más de 2,5',A.o25,B.o25)}</table></details>`}).join('')||'<p>No hay partidos con estos filtros.</p>';
-};
-['l','d','q'].forEach(i=>$(i).oninput=pinta);pinta();
-}).catch(()=>$('u').textContent='No se han podido cargar los datos. Ejecuta el flujo de actualización en GitHub.');
+function pinta(){
+  const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
+  $('d').hidden=vista!=='p';
+  if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>{sel=null;pinta()};return}
+  if(vista==='p'){
+    const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
+    $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${p.local.nombre}</b><b>${p.visitante.nombre}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
+    document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{sel=D.partidos[e.dataset.i];pinta();scrollTo(0,0)});return}
+  const L=(D.equipos||[]).filter(e=>(!l||e.liga===l)&&(e.nombre||'').toLowerCase().includes(q)).sort((a,b)=>(b[M[orden][0]]?.[0]??-1)-(a[M[orden][0]]?.[0]??-1));
+  $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr><td>${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});
+}
+Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([d,h])=>{
+  D=d;const hechos=Object.values(h).filter(x=>x.real!=null),t=d.prueba;
+  const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
+  $('u').textContent='Actualizado: '+new Date(d.actualizado).toLocaleString('es-ES')+'. Modelo orientativo, sin garantías.'+(t?` Prueba con ${t.n} partidos: error ${t.modelo.toFixed(3)} frente a ${t.base.toFixed(3)} de referencia.`:'')+(hechos.length?` Aciertos: ${ok} de ${hechos.length}.`:'');
+  new Set([...d.partidos,...(d.equipos||[])].map(x=>x.liga)).forEach(x=>$('l').add(new Option(x,x)));
+  ['l','q','d'].forEach(i=>$(i).oninput=()=>{sel=null;pinta()});
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
+  pinta();
+}).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
