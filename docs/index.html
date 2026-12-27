@@ -29,6 +29,13 @@ tr:hover td{background:#ffffff08}td:first-child{position:sticky;left:0;backgroun
 .card,button{transition:transform .18s ease,border-color .18s,background .18s}.grid,.tiles{min-width:0}.grid>*{min-width:0}
 .esqueleto{height:150px;border-radius:20px;background:linear-gradient(90deg,var(--s),#1b202b,var(--s));background-size:200% 100%;animation:brillo 1.2s infinite}@keyframes brillo{to{background-position:-200% 0}}
 @media(max-width:640px){main{padding:20px 14px}h1{font-size:30px}.grid{grid-template-columns:1fr;gap:14px}.card{padding:18px}.tiles{grid-template-columns:1fr 1fr;gap:10px}.tiles .card{padding:14px}.hero{padding:24px 10px}.hero .esc{width:46px;height:46px}.duo{gap:8px}}
+.ver{cursor:pointer}.logo{width:76px;height:76px;object-fit:contain}
+.foto{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:var(--l);overflow:hidden;margin-right:10px;vertical-align:middle;flex:none}.foto i{font-style:normal;font-weight:700;font-size:13px}.foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.foto.grande{width:84px;height:84px;margin:0}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;padding-bottom:4px}.chips button{white-space:nowrap}
+.graf{position:relative;display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding-top:24px;margin-bottom:10px}
+.col{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:4px}.barra{width:100%;max-width:46px;border-radius:8px 8px 3px 3px}.barra.si{background:linear-gradient(#34d399,#059669)}.barra.no{background:linear-gradient(#f87171,#dc2626)}
+.pie{height:40px;display:flex;flex-direction:column;align-items:center}.pie img{width:22px;height:22px;object-fit:contain}.pie small{font-size:10px}
+.ref{position:absolute;left:0;right:0;border-top:2px dashed #fff9;pointer-events:none;z-index:1}.ref span{position:absolute;right:0;top:-20px;font-size:12px;font-weight:700}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de picks: cargando…</div>
@@ -212,7 +219,7 @@ const CJ=['Faltas cometidas','Faltas recibidas','Fueras de juego','Tiros','A pue
 function jugadores(l,q){
   if(!J)return '<p>Todavía no hay datos de jugadores.</p>';
   const L=J.filter(j=>(!l||j.liga===l)&&(j.nombre+' '+j.equipo).toLowerCase().includes(q)&&j.pj>=(q?1:5)).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).sort((a,b)=>b.t[oj]-a.t[oj]).slice(0,100);
-  return `<small>Media por partido jugado (mínimo 5, o busca un jugador o equipo). Fuente: ESPN. Se muestran 100.</small><div class="w"><table><tr><th>Jugador</th><th>PJ</th>${CJ.map((c,i)=>`<th data-j="${i}">${c}${i===oj?' ↓':''}</th>`).join('')}</tr>${L.map(j=>`<tr><td>${j.nombre}<br><small>${j.equipo}</small></td><td>${j.pj}</td>${j.t.map((x,i)=>`<td>${pinto(x,escala(x,L.map(y=>y.t[i])))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  return `<small>Media por partido jugado (mínimo 5, o busca un jugador o equipo). Fuente: ESPN. Se muestran 100.</small><div class="w"><table><tr><th>Jugador</th><th>PJ</th>${CJ.map((c,i)=>`<th data-j="${i}">${c}${i===oj?' ↓':''}</th>`).join('')}</tr>${L.map(j=>`<tr class="ver" data-p="${j.liga}|${j.id}"><td>${foto(j)}${j.nombre}<br><small>${j.equipo}</small></td><td>${j.pj}</td>${j.t.map((x,i)=>`<td>${pinto(x,escala(x,L.map(y=>y.t[i])))}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 let pidiendo=false;
 function cargarJugadores(){if(pidiendo)return;pidiendo=true;fetch('jugadores.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(x=>{J=x;if(J&&D&&(vista==='j'||sel))pinta()}).catch(()=>{pidiendo=false})}
@@ -241,9 +248,50 @@ function historial(l,q){
   if(!todas.length)return '<h2>APUESTAS DE INTERÉS</h2><p>Todavía no hay ninguna resuelta. Aparecerán cuando terminen partidos apuntados.</p>';
   return `<h2>${ok} acertadas de ${todas.length} (${Math.round(ok/todas.length*100)} %)</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button><div class="grid" style="margin-top:16px">${P.slice(0,40).map(x=>`<div class="card"><small>${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b></div>${x.ap.filter(s=>s.ok!=null&&(!solo||s.ok)).map(s=>`<div class="row"><span>${s.ok?'✅':'❌'} ${s.txt}</span><small>salió ${s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')}</div>`;
 }
+// Ficha de equipo o jugador con gráfico partido a partido
+let det=null,dk=null,dn=10,dl=null;
+const iniciales=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('');
+const foto=j=>`<span class="foto"><i>${iniciales(j.nombre)}</i><img loading="lazy" alt="" src="https://a.espncdn.com/i/headshots/soccer/players/full/${j.id}.png" onerror="this.remove()"></span>`;
+function equipoDe(nombre,liga){
+  const w=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(y=>y.length>3);
+  const L=(D.equipos||[]).filter(e=>e.liga===liga),exacto=L.find(e=>e.nom===nombre||e.nombre===nombre); if(exacto)return exacto;
+  const [a,b]=L.map(e=>[w(nombre).filter(x=>w(e.nombre||'').some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5)))).length,e]).sort((x,y)=>y[0]-x[0]);
+  return a?.[0]&&a[0]!==b?.[0]?a[1]:null;
+}
+function detalle(){
+  const jug=det.tipo==='p', o=det.o;
+  const ops=jug?CJ.map((t,i)=>[i,t]):M.map(([k,t])=>[k,t]);
+  if(dk==null)dk=jug?3:'puerta';
+  const todos=(o.hist||[]).map(h=>({f:jug?h[0]:h.f,r:jug?h[1]:h.r,c:jug?null:h.c,v:jug?h[2+dk]:h[dk]})).filter(x=>x.v!=null);
+  const L=todos.slice(-dn),media=L.reduce((s,x)=>s+x.v,0)/(L.length||1);
+  const linea=dl??Math.max(.5,Math.floor(media)+.5),ok=L.filter(x=>x.v>linea).length,max=Math.max(linea+1,...L.map(x=>x.v));
+  const nombreStat=ops.find(x=>x[0]===dk)[1],escudo=jug?equipoDe(o.equipo,o.liga):o;
+  const boton=(a,v,t,on)=>`<button ${a}="${v}" class="${on?'on':''}">${t}</button>`;
+  return `<button id="atras">← Volver</button>
+<div class="card" style="margin:16px 0;display:flex;gap:18px;align-items:center">${jug?foto(o).replace('class="foto"','class="foto grande"'):escudo?.escudo?`<img class="logo" src="${escudo.escudo}" alt="">`:''}<div><div style="font-size:26px;font-weight:800">${o.nombre}</div><small>${jug?(escudo?esc(escudo):'')+o.equipo:o.liga}</small></div></div>
+<div class="chips">${ops.map(([k,t])=>boton('data-k',k,t,k===dk)).join('')}</div>
+<div class="tiles">${[['Media ('+L.length+')',media.toFixed(2)],['Por encima de '+linea,`${ok}/${L.length}`],['Acierto',L.length?pinto(ok,ok/L.length,Math.round(ok/L.length*100)+' %'):'-']].map(([t,v])=>`<div class="card"><small>${t}</small><div class="hot" style="color:#fff">${v}</div></div>`).join('')}</div>
+<div class="card"><h2>${nombreStat}</h2><div class="chips">${[5,10,20].map(n=>boton('data-n',n,'Últimos '+n,n===dn)).join('')}${boton('data-l',linea-1,'− línea')}${boton('data-l',linea+1,'+ línea')}</div>
+${L.length?`<div class="graf"><div class="ref" style="bottom:${linea/max*180+44}px"><span>${linea}</span></div>${L.map(x=>{const r=equipoDe(x.r,o.liga);return `<div class="col" title="${x.r}"><b>${x.v}</b><div class="barra ${x.v>linea?'si':'no'}" style="height:${Math.max(3,x.v/max*180)}px"></div><div class="pie">${r?.escudo?`<img src="${r.escudo}" alt="${x.r}">`:`<small>${x.r.slice(0,3)}</small>`}<small>${x.f}${x.c==null?'':x.c?' C':' F'}</small></div></div>`}).join('')}</div>`:'<p>Sin partidos guardados todavía.</p>'}
+<small>Solo partidos de liga. ${jug?'Solo los que ha jugado; no hay minutos disponibles.':'C: en casa. F: fuera.'}</small></div>`;
+}
+function enlazar(){
+  $('atras').onclick=()=>{det=null;pinta()};
+  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{dk=det.tipo==='p'?+b.dataset.k:b.dataset.k;dl=null;pinta()});
+  document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{dn=+b.dataset.n;pinta()});
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{dl=Math.max(.5,+b.dataset.l);pinta()});
+}
+function abrir(){
+  document.querySelectorAll('tr.ver').forEach(tr=>tr.onclick=()=>{
+    const p=tr.dataset.p,[liga,id]=(p||tr.dataset.e).split('|');
+    const o=p?J.find(j=>j.liga===liga&&String(j.id)===id):D.equipos.find(e=>e.liga===liga&&e.nombre===id);
+    if(o){det={tipo:p?'p':'e',o};dk=null;dl=null;pinta();scrollTo(0,0)}
+  });
+}
 function pinta(){
   const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
   if(vista==='j'||sel)cargarJugadores();
+  if(det){$('v').innerHTML=detalle();enlazar();return}
   $('d').hidden=vista!=='p';
   if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;pinta()});return}
   if(vista==='p'){
@@ -253,10 +301,10 @@ function pinta(){
   if(vista==='h'){$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
   if(vista==='x'){$('v').innerHTML=errores(l,q);return}
   if(vista==='s'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
-  if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});return}
+  if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});abrir();return}
   const L=(D.equipos||[]).map(per).filter(e=>(!l||e.liga===l)&&(e.nombre||'').toLowerCase().includes(q)).sort((a,b)=>(b[M[orden][0]]?.[0]??-1)-(a[M[orden][0]]?.[0]??-1));
-  $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr><td>${esc(e)}${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].map((v,i)=>pinto(v,deEquipos(v,k,i))).join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});
+  $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr class="ver" data-e="${e.liga}|${e.nombre}"><td>${esc(e)}${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].map((v,i)=>pinto(v,deEquipos(v,k,i))).join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});abrir();
 }
 onpopstate=()=>{sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
@@ -270,9 +318,9 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).th
   $('u').textContent='Actualizado: '+new Date(d.actualizado).toLocaleString('es-ES')+'. Modelo orientativo, sin garantías.'+(t?` Prueba con ${t.n} partidos: error ${t.modelo.toFixed(3)} frente a ${t.base.toFixed(3)} de referencia.`:'')+(hechos.length?` Aciertos: ${ok} de ${hechos.length}.`:'');
   new Set([...d.partidos,...(d.equipos||[])].map(x=>x.liga)).forEach(x=>$('l').add(new Option(x,x)));
   $('p').oninput=()=>pinta();
-  let espera;$('q').oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{sel=null;pinta()},180)};
-  ['l','d'].forEach(i=>$(i).oninput=()=>{sel=null;pinta()});
-  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;if(location.hash)history.replaceState({},'',location.pathname);document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
+  let espera;$('q').oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{sel=null;det=null;pinta()},180)};
+  ['l','d'].forEach(i=>$(i).oninput=()=>{sel=null;det=null;pinta()});
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;sel=null;det=null;if(location.hash)history.replaceState({},'',location.pathname);document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));pinta()});
   const k=d.control;if(k)$('u').textContent+=` Control de datos: ${k.revisados-k.errores.length} de ${k.revisados} equipos cuadran entre dos fuentes.`;
   pinta();
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
