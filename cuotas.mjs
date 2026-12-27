@@ -178,6 +178,13 @@ try{
     }
     H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap};
   }
+  for(const p of D.partidos){
+    if(!H[p.id]||!p.cuotas?.bet365||Date.parse(p.fecha)<Date.now()) continue;
+    for(const s of H[p.id].ap){
+      const c=s.k==='gf'&&s.lin===2.5?p.cuotas[s.tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===s.k&&x.tipo===s.tipo&&x.linea===s.lin)?.cuota;
+      if(c) s.cuota=c;
+    }
+  }
   const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1'};
   const hoy=new Date(), y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
   const pendientes=Object.values(H).filter(x=>!x.hecho&&Date.parse(x.fecha)<Date.now());
