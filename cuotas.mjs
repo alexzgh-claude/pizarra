@@ -96,6 +96,18 @@ else try{
         if(!p) continue;
         // solo para saber qué mercados de jugador devuelve la casa
         for(const mk of Object.keys(m)){const i=M.find(x=>String(x.marketId)===mk);if(i&&(/player|scorer/i.test(i.marketName)||Object.values(m[mk].outcomes||{}).some(o=>Object.keys(o.players||{}).some(k=>k!=='0'))))deJugador.add(i.marketName)}
+        // cuotas de faltas por jugador, si la casa las devuelve
+        if(casa==='bet365') for(const mk of Object.keys(m)){
+          const info=M.find(x=>String(x.marketId)===mk); if(!info||!/foul/i.test(info.marketName)) continue;
+          for(const [oid,o] of Object.entries(m[mk].outcomes||{})){
+            const nombre=info.outcomes?.find(x=>String(x.outcomeId)===oid)?.outcomeName||'';
+            for(const [k,j] of Object.entries(o.players||{})){
+              if(k==='0'||!j.playerName||!j.price||j.active===false||/under|^no$/i.test(nombre)) continue;
+              const mas=nombre.match(/(\d)\s*\+/), linea=+info.handicap||(mas?+mas[1]-.5:.5);
+              (p.jug??=[]).push({n:j.playerName,t:/drawn|won|suffered|be fouled/i.test(info.marketName)?1:0,linea,cuota:j.price});
+            }
+          }
+        }
         const {extra,...c}=leer(p,m);
         if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
         else p.winamax={...c,extra};
@@ -106,8 +118,28 @@ else try{
   }
   console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
+  console.log('Mercados de faltas que existen:',M.filter(x=>/foul/i.test(x.marketName)).map(x=>x.marketName).slice(0,12).join(' | ')||'ninguno');
+  console.log('Cuotas de faltas por jugador:',D.partidos.reduce((s,p)=>s+(p.jug?.length||0),0));
   console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
+
+// Predicción combinada: mitad modelo propio, mitad mercado (cuotas sin el margen de la casa)
+{
+  const D=JSON.parse(fs.readFileSync('docs/data.json'));
+  const H=fs.existsSync('docs/historial.json')?JSON.parse(fs.readFileSync('docs/historial.json')):{};
+  let n=0;
+  for(const p of D.partidos){
+    const c=p.cuotas; if(!p.p||!(c?.[1]>1&&c.X>1&&c[2]>1)) continue;
+    const inv=[1/c[1],1/c.X,1/c[2]], s=inv[0]+inv[1]+inv[2];
+    p.puro={p:p.p,o25:p.o25};
+    p.p=p.p.map((v,i)=>Math.round((v+100*inv[i]/s)/2));
+    if(c.mas>1&&c.menos>1) p.o25=Math.round((p.o25+100*(1/c.mas)/(1/c.mas+1/c.menos))/2);
+    if(H[p.id]) H[p.id].mez=p.p;
+    n++;
+  }
+  console.log('Predicciones combinadas con el mercado:',n);
+  fs.writeFileSync('docs/data.json',JSON.stringify(D)); fs.writeFileSync('docs/historial.json',JSON.stringify(H));
+}
 
 // Registro de picks: se apunta uno por partido antes de jugarse (no se cambia después) y se liquida con el resultado
 {
