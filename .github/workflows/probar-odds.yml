@@ -1,0 +1,21 @@
+name: Probar Odds-API
+on: workflow_dispatch
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.ODDSIO_KEY }}
+        run: |
+          cat > p.mjs <<'EOF'
+          const get=async(ruta,q)=>{const r=await fetch(`https://api.odds-api.io/v3/${ruta}?${new URLSearchParams({...q,apiKey:process.env.K})}`);if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,200));return r.json()};
+          const ev=await get('events',{sport:'football',league:'england-premier-league',status:'pending',limit:3});
+          console.log('Partidos:',ev.length);
+          for(const casa of ['Bet365','Winamax FR']) for(const e of ev.slice(0,2)) try{
+            const o=await get('odds',{eventId:e.id,bookmakers:casa});
+            const m=Object.values(o.bookmakers||{}).flat();
+            console.log(casa,e.home,'-',e.away,'MERCADOS:',m.map(x=>x.name).join(' | ')||'ninguno');
+            for(const x of m.filter(x=>/player|foul|corner|card|booking|shot|team/i.test(x.name)).slice(0,12)) console.log(x.name,JSON.stringify(x.odds?.slice(0,2)));
+          }catch(err){console.log(casa,'ERROR',err.message)}
+          EOF
+          node p.mjs
