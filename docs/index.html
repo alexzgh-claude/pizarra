@@ -36,6 +36,7 @@ tr:hover td{background:#ffffff08}td:first-child{position:sticky;left:0;backgroun
 .col{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:4px}.barra{width:100%;max-width:46px;border-radius:8px 8px 3px 3px}.barra.si{background:linear-gradient(#34d399,#059669)}.barra.no{background:linear-gradient(#f87171,#dc2626)}
 .pie{height:40px;display:flex;flex-direction:column;align-items:center}.pie img{width:22px;height:22px;object-fit:contain}.pie small{font-size:10px}
 .ref{position:absolute;left:0;right:0;border-top:2px dashed #fff9;pointer-events:none;z-index:1}.ref span{position:absolute;right:0;top:-20px;font-size:12px;font-weight:700}
+.eq{background:none;border:0;border-radius:16px;padding:8px;cursor:pointer}.eq small{display:block;font-size:12px;font-weight:500;letter-spacing:0}.eq:hover{background:#ffffff0d}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de picks: cargando…</div>
@@ -151,7 +152,7 @@ function seccion(p,k){
   if(i!=null){
     html+=`<h2>JUGADORES DESTACADOS</h2><div class="grid">${[A,B].map(q=>{
       const l=jugadoresDe(q,p.liga).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).filter(j=>j.pj>=5).sort((x,y)=>y.t[i]-x.t[i]).slice(0,6);
-      return `<div class="card"><h2>${q.nombre}</h2>${l.map(j=>`<div class="row"><span>${j.nombre} <small>${j.pj} PJ</small></span>${pinto(j.t[i],escala(j.t[i],(J||[]).filter(x=>x.pj>=5).map(x=>x.t[i]).sort((a,b)=>a-b).slice(0,-20)))}</div>`).join('')||'<small>Sin datos de jugadores.</small>'}</div>`}).join('')}</div>`;
+      return `<div class="card"><h2>${q.nombre}</h2>${l.map(j=>`<div class="row"><span>${foto(j)}${j.nombre} <small>${j.pj} PJ</small></span>${pinto(j.t[i],escala(j.t[i],(J||[]).filter(x=>x.pj>=5).map(x=>x.t[i]).sort((a,b)=>a-b).slice(0,-20)))}</div>`).join('')||'<small>Sin datos de jugadores.</small>'}</div>`}).join('')}</div>`;
   }
   return html;
 }
@@ -161,7 +162,7 @@ function faltasJugador(p){
     const l=jugadoresDe(q,p.liga).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).filter(j=>j.pj>=5).sort((x,y)=>y.t[i]-x.t[i]).slice(0,8);
     return `<div class="card w" style="padding:18px"><h2>${q.nombre}</h2><table><tr><th>Jugador</th><th>Media</th><th>Over 0.5</th><th>Over 1.5</th></tr>${l.map(j=>{
       const celda=lin=>{const pr=masDe(j.t[i],lin);return `<td>${pinto(pr,pr,Math.round(pr*100)+' %')}<br><small>justa ${pr>.01?(1/pr).toFixed(2):'-'}</small></td>`};
-      return `<tr><td>${j.nombre}<br><small>${j.pj} PJ</small></td><td>${j.t[i]}</td>${celda(.5)}${celda(1.5)}</tr>`}).join('')||'<tr><td>Sin datos</td></tr>'}</table></div>`}).join('')}</div>`).join('')+'<p><small>Las cuotas son justas (calculadas), no de Bet365 ni Winamax. No tienen en cuenta minutos, titularidad ni árbitro.</small></p>';
+      return `<tr><td>${foto(j)}${j.nombre}<br><small>${j.pj} PJ</small></td><td>${j.t[i]}</td>${celda(.5)}${celda(1.5)}</tr>`}).join('')||'<tr><td>Sin datos</td></tr>'}</table></div>`}).join('')}</div>`).join('')+'<p><small>Las cuotas son justas (calculadas), no de Bet365 ni Winamax. No tienen en cuenta minutos, titularidad ni árbitro.</small></p>';
 }
 // Resultado en círculo: V verde, E gris, D rojo
 const chip=r=>`<span class="chip c${r}" title="${{V:'Victoria',E:'Empate',D:'Derrota'}[r]}">${r}</span>`;
@@ -186,7 +187,7 @@ function ficha(p){
   const caja=(t,v,s='')=>`<div class="card"><small>${t}</small><div><b>${v}</b></div><small>${s}</small></div>`;
   const stats=i=>a&&b?M.map(([k,t])=>{const x=a[k]?.[i],y=b[k]?.[i];return `<div class="row">${pinto(x,deEquipos(x,k,i))}<small>${i&&k==='faltas'?'Faltas recibidas':t}</small>${pinto(y,deEquipos(y,k,i))}</div>`}).join(''):'<p>Sin estadísticas.</p>';
   const cab=`<button id="back">← Volver</button>
-<div class="card hero"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{dateStyle:'full',timeStyle:'short'})}</small><div class="duo"><div class="t">${esc(A)}${A.nombre}</div><small>vs</small><div class="t">${esc(B)}${B.nombre}</div></div>${bar(...p.p)}<div class="row">${pinto(p.p[0],p.p[0]/100,p.p[0]+' %')}<small>Empate ${p.p[1]} %</small>${pinto(p.p[2],p.p[2]/100,p.p[2]+' %')}</div></div><nav style="margin:0 0 24px">${SEC.map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav>`;
+<div class="card hero"><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{dateStyle:'full',timeStyle:'short'})}</small><div class="duo"><button class="t eq" data-eq="local">${esc(A)}${A.nombre}<small>Ver estadísticas</small></button><small>vs</small><button class="t eq" data-eq="visitante">${esc(B)}${B.nombre}<small>Ver estadísticas</small></button></div>${bar(...p.p)}<div class="row">${pinto(p.p[0],p.p[0]/100,p.p[0]+' %')}<small>Empate ${p.p[1]} %</small>${pinto(p.p[2],p.p[2]/100,p.p[2]+' %')}</div></div><nav style="margin:0 0 24px">${SEC.map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</nav>`;
   if(tab!=='r')return cab+seccion(p,tab);
   return `${cab}
 ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
@@ -250,8 +251,31 @@ function historial(l,q){
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
+// Si ESPN no tiene foto, se busca en TheSportsDB (de una en una, por su límite de peticiones) y se recuerda
+const cola=[];let ocupado=false;
+function otraFoto(img){
+  const nombre=img.dataset.n;let g=null;try{g=localStorage.getItem('foto:'+nombre)}catch(e){}
+  img.onerror=()=>img.remove();
+  if(g!=null){g?img.src=g:img.remove();return}
+  img.style.visibility='hidden';cola.push([img,nombre]);siguiente();
+}
+async function siguiente(){
+  if(ocupado||!cola.length)return;ocupado=true;
+  const [img,nombre]=cola.shift();
+  if(img.isConnected){
+    try{
+      const r=await fetch('https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p='+encodeURIComponent(nombre));
+      if(!r.ok)throw 0;
+      const x=((await r.json()).player||[]).find(p=>p.strSport==='Soccer'),u=x?.strCutout||x?.strThumb||'';
+      try{localStorage.setItem('foto:'+nombre,u)}catch(e){}
+      if(u){img.src=u;img.style.visibility=''}else img.remove();
+    }catch(e){img.remove()}
+    await new Promise(ok=>setTimeout(ok,2200));
+  }
+  ocupado=false;siguiente();
+}
 const iniciales=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('');
-const foto=j=>`<span class="foto"><i>${iniciales(j.nombre)}</i><img loading="lazy" alt="" src="https://a.espncdn.com/i/headshots/soccer/players/full/${j.id}.png" onerror="this.remove()"></span>`;
+const foto=j=>`<span class="foto"><i>${iniciales(j.nombre)}</i><img loading="lazy" alt="" src="https://a.espncdn.com/i/headshots/soccer/players/full/${j.id}.png" onerror="otraFoto(this)" data-n="${j.nombre.replace(/"/g,'')}"></span>`;
 function equipoDe(nombre,liga){
   const w=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(y=>y.length>3);
   const L=(D.equipos||[]).filter(e=>e.liga===liga),exacto=L.find(e=>e.nom===nombre||e.nombre===nombre); if(exacto)return exacto;
@@ -293,7 +317,10 @@ function pinta(){
   if(vista==='j'||sel)cargarJugadores();
   if(det){$('v').innerHTML=detalle();enlazar();return}
   $('d').hidden=vista!=='p';
-  if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;pinta()});return}
+  if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();document.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>{
+    const q=sel[b.dataset.eq],o=equipoDe(q.est?.nom||q.nombre,sel.liga);
+    if(o){det={tipo:'e',o};dk=null;dl=null;pinta();scrollTo(0,0)}else b.querySelector('small').textContent='Sin estadísticas todavía';
+  });document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;pinta()});return}
   if(vista==='p'){
     const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b>${p.visitante.nombre}${esc(p.visitante)}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
@@ -306,7 +333,7 @@ function pinta(){
   $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr class="ver" data-e="${e.liga}|${e.nombre}"><td>${esc(e)}${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].map((v,i)=>pinto(v,deEquipos(v,k,i))).join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
   document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});abrir();
 }
-onpopstate=()=>{sel=null;if(D)pinta()};
+onpopstate=()=>{det=null;sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
 fetch('picks.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(P=>{
   const r=Object.values(P).filter(x=>x.ok!=null),g=r.reduce((s,x)=>s+(x.ok?x.cuota-1:-1),0);
