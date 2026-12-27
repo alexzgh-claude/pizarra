@@ -292,20 +292,42 @@ function errores(l,q){
 }
 let I={},solo=false;
 fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;if(D&&vista==='h')pinta()}).catch(()=>{});
-// Todos los picks: con cuota (picks.json) y de interés (interes.json), también los pendientes
-let PK={};
-fetch('picks.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{PK=x;if(D&&vista==='h')pinta()}).catch(()=>{});
-const marca=ok=>ok==null?'⏳':ok?'✅':'❌';
-function picksCuota(q){
-  const nom={mas:'Más de 2,5 goles',menos:'Menos de 2,5 goles',X:'Empate',1:'Gana el local',2:'Gana el visitante'};
-  const L=Object.values(PK).filter(x=>x.partido.toLowerCase().includes(q)&&(!solo||x.ok)).sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,60);
-  return '<h2>PICKS CON CUOTA</h2>'+(L.length?`<div class="card w"><table><tr><th>Partido</th><th>Pick</th><th>Cuota</th><th>Estado</th></tr>${L.map(x=>`<tr><td>${x.partido}<br><small>${new Date(x.fecha).toLocaleDateString('es-ES')}</small></td><td>${nom[x.k]}</td><td>${x.cuota.toFixed(2)}</td><td>${marca(x.ok)}</td></tr>`).join('')}</table></div>`:`<p>${solo?'Todavía no hay aciertos.':'Todavía no hay ningún pick apuntado.'}</p>`);
+// Historial: las apuestas de interés de cada partido. El marcador y las estadísticas se consultan en ESPN desde el navegador
+const ESPN={'Premier League':'eng.1','LaLiga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1'};
+const vivo={};let consultando=false,ultima=0;
+const palabras=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
+const coincide=(x,y)=>palabras(x).filter(a=>palabras(y).some(b=>a.startsWith(b.slice(0,5))||b.startsWith(a.slice(0,5)))).length;
+async function directo(){
+  if(consultando||Date.now()-ultima<60000)return;consultando=true;ultima=Date.now();
+  const marcadores={},pedir=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+  const lista=Object.entries(I).filter(([id,x])=>{const t=Date.parse(x.fecha);return t<Date.now()&&t>Date.now()-10*864e5&&!x.hecho&&vivo[id]?.estado!=='post'}).slice(0,40);
+  for(const [id,x] of lista)try{
+    const base=`https://site.api.espn.com/apis/site/v2/sports/soccer/${ESPN[x.liga]}`,dia=x.fecha.slice(0,10).replaceAll('-','');
+    const ev=(marcadores[base+dia]??=(await pedir(`${base}/scoreboard?dates=${dia}`)).events||[]);
+    const [loc,vis]=x.partido.split(' - ');
+    const c=ev.map(e=>{const t=e.competitions[0].competitors,L=t.find(q=>q.homeAway==='home'),V=t.find(q=>q.homeAway==='away');return [coincide(loc,L.team.displayName)+coincide(vis,V.team.displayName),e,L,V]}).sort((p,q)=>q[0]-p[0]);
+    if(!c[0]?.[0]||c[0][0]===c[1]?.[0])continue;
+    const [,e,L,V]=c[0],estado=e.status.type.state;if(estado==='pre')continue;
+    const eq=(await pedir(`${base}/summary?event=${e.id}`)).boxscore?.teams||[];
+    const suma=n=>{const v=eq.map(t=>t.statistics?.find(z=>z.name===n)?.displayValue);return v.length===2&&v.every(y=>y!=null)?+v[0]+ +v[1]:null};
+    vivo[id]={estado,marcador:`${L.score}-${V.score}`,gf:+L.score+ +V.score,corners:suma('wonCorners'),amarillas:suma('yellowCards'),puerta:suma('shotsOnTarget'),faltas:suma('foulsCommitted')};
+  }catch(e){}
+  consultando=false;if(vista==='h')pinta();
 }
+setInterval(()=>{if(D&&vista==='h')directo()},60000);
 function historial(l,q){
-  const P=Object.values(I).filter(x=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
-  const todas=P.flatMap(x=>x.ap).filter(s=>s.ok!=null),ok=todas.filter(s=>s.ok).length;
-  return `<button id="solo" class="${solo?'on':''}">Solo acertadas</button>${picksCuota(q)}
-<h2>APUESTAS DE INTERÉS${todas.length?` · ${ok} de ${todas.length} (${Math.round(ok/todas.length*100)} %)`:''}</h2><div class="grid">${P.slice(0,40).map(x=>`<div class="card"><small>${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b></div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row"><span>${marca(s.ok)} ${s.txt}</span><small>${s.ok==null?'pendiente':'salió '+s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>Todavía no hay partidos apuntados.</p>'}</div>`;
+  const filas=Object.entries(I).filter(([,x])=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).map(([id,x])=>{
+    const v=vivo[id];
+    const ap=x.ap.map(s=>{
+      if(s.ok!=null)return {...s,fin:true};
+      const total=v?.[s.k];if(total==null)return {...s,total:null};
+      return {...s,total,fin:v.estado==='post',ok:v.estado==='post'?(s.tipo==='over'?total>s.lin:total<s.lin):null};
+    });
+    return {...x,ap,enJuego:v?.estado==='in',marcador:v?.marcador,fin:x.hecho||v?.estado==='post'};
+  }).filter(x=>x.enJuego||x.fin).sort((a,b)=>b.enJuego-a.enJuego||b.fecha.localeCompare(a.fecha));
+  const res=filas.flatMap(x=>x.ap).filter(s=>s.fin&&s.ok!=null),ok=res.filter(s=>s.ok).length;
+  return `<h2>APUESTAS DE INTERÉS${res.length?` · ${ok} de ${res.length} (${Math.round(ok/res.length*100)} %)`:''}</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button>
+<div class="grid" style="margin-top:16px">${filas.slice(0,40).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row"><span>${s.fin&&s.ok!=null?(s.ok?'✅':'❌'):'⏳'} ${s.txt}</span><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
@@ -385,7 +407,7 @@ function pinta(){
     const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b>${p.visitante.nombre}${esc(p.visitante)}</b></div>${bar(...p.p)}<div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div></button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
     document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
-  if(vista==='h'){$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
+  if(vista==='h'){directo();$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
   if(vista==='x'){$('v').innerHTML=errores(l,q);return}
   if(vista==='s'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
   if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});abrir();return}
