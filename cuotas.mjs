@@ -178,13 +178,26 @@ try{
     }
     H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap};
   }
+  // cada apuesta usa una línea que Bet365 ofrezca de verdad: la que el modelo ve probable (>=55 %) con mejor cuota
+  const NOMBRE={gf:'goles',corners:'córners',amarillas:'amarillas'}, cuenta={gf:0,corners:0,amarillas:0};
+  const masDe=(L,lin)=>{let t=Math.exp(-L),x=t;for(let i=1;i<=Math.floor(lin);i++){t*=L/i;x+=t}return 1-x};
   for(const p of D.partidos){
     if(!H[p.id]||!p.cuotas?.bet365||Date.parse(p.fecha)<Date.now()) continue;
-    for(const s of H[p.id].ap){
-      const c=s.k==='gf'&&s.lin===2.5?p.cuotas[s.tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===s.k&&x.tipo===s.tipo&&x.linea===s.lin)?.cuota;
-      if(c) s.cuota=c;
+    const a=p.local.est,b=p.visitante.est;
+    for(const k of Object.keys(NOMBRE)){
+      if(!a?.[k]||!b?.[k]) continue;
+      const L=(a[k][0]+a[k][1]+b[k][0]+b[k][1])/2;
+      const lineas=(p.extra||[]).filter(x=>x.g===k&&x.linea%1===.5&&(x.tipo==='over'||x.tipo==='under'));
+      if(k==='gf') for(const [tipo,c] of [['over',p.cuotas.mas],['under',p.cuotas.menos]]) if(c) lineas.push({tipo,linea:2.5,cuota:c});
+      const ops=lineas.map(x=>({...x,pr:x.tipo==='over'?masDe(L,x.linea):1-masDe(L,x.linea)}));
+      const m=ops.filter(x=>x.pr>=.55).sort((x,y)=>y.cuota-x.cuota)[0]||ops.sort((x,y)=>y.pr-x.pr)[0];
+      if(!m) continue;
+      const nueva={k,tipo:m.tipo,lin:m.linea,pr:Math.round(m.pr*100),txt:`${m.tipo==='over'?'Más':'Menos'} de ${m.linea} ${NOMBRE[k]}`,cuota:m.cuota};
+      const i=H[p.id].ap.findIndex(s=>s.k===k); if(i<0) H[p.id].ap.push(nueva); else H[p.id].ap[i]=nueva;
+      cuenta[k]++;
     }
   }
+  console.log('Apuestas del historial con cuota de Bet365:',cuenta);
   const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1'};
   const hoy=new Date(), y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
   const pendientes=Object.values(H).filter(x=>!x.hecho&&Date.parse(x.fecha)<Date.now());
