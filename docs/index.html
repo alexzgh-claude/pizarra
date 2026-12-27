@@ -245,7 +245,7 @@ function ficha(p){
 ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
 <div class="grid">${top1(p,'Bet365')}${p.winamax?top1(p,'Winamax'):''}</div>
 ${comparar(p)}
-<h2>APUESTAS DE INTERÉS</h2><div class="tiles">${lineas(a,b).map(m=>caja('Esperado '+m.L.toFixed(1),m.txt,`${Math.round(m.pr*100)} % · interesa a cuota mayor de ${(1/m.pr).toFixed(2)}`)).join('')||caja('Sin datos','-')}</div>
+<h2>TOP 5 APUESTAS DE INTERÉS</h2><div class="tiles">${(p.top5||[]).map((x,i)=>caja('#'+(i+1)+' · probabilidad '+x.pr+' %',x.txt,x.cuota?'Bet365 '+x.cuota.toFixed(2)+' · cuota mínima '+(100/x.pr).toFixed(2):'Sin cuota de Bet365 · interesa desde '+(100/x.pr).toFixed(2))).join('')||caja('Sin datos','-')}</div>
 <h2>APUESTAS DE INTERÉS DE JUGADORES</h2><div class="tiles">${interesJugadores(p)}</div>
 <div class="grid"><div class="card"><h2>${p.puro?'MODELO + MERCADO':'MODELO'}</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small>${pinto(v,v/100,v+' %')}</div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><span>${A.forma.map(chip).join('')||'-'}</span><small>Forma</small><span>${B.forma.map(chip).join('')||'-'}</span></div></div>
 ${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
@@ -315,8 +315,11 @@ async function directo(){
     if(!c[0]?.[0]||c[0][0]===c[1]?.[0])continue;
     const [,e,L,V]=c[0],estado=e.status.type.state;if(estado==='pre')continue;
     const eq=(await pedir(`${base}/summary?event=${e.id}`)).boxscore?.teams||[];
-    const suma=n=>{const v=eq.map(t=>t.statistics?.find(z=>z.name===n)?.displayValue);return v.length===2&&v.every(y=>y!=null)?+v[0]+ +v[1]:null};
-    vivo[id]={estado,marcador:`${L.score}-${V.score}`,gf:+L.score+ +V.score,corners:suma('wonCorners'),amarillas:suma('yellowCards'),puerta:suma('shotsOnTarget'),faltas:suma('foulsCommitted')};
+    const de=(t,n)=>{const y=t?.statistics?.find(z=>z.name===n)?.displayValue;return y==null?null:+y};
+    const tl=eq.find(t=>t.homeAway==='home'||t.team?.displayName===L.team.displayName),tv=eq.find(t=>t!==tl);
+    const suma=n=>{const v=eq.map(t=>de(t,n));return v.length===2&&v.every(y=>y!=null)?v[0]+v[1]:null};
+    const lado=(t,g)=>({gf:+g,corners:de(t,'wonCorners'),amarillas:de(t,'yellowCards'),puerta:de(t,'shotsOnTarget'),faltas:de(t,'foulsCommitted'),tiros:de(t,'totalShots')});
+    vivo[id]={estado,marcador:`${L.score}-${V.score}`,gf:+L.score+ +V.score,corners:suma('wonCorners'),amarillas:suma('yellowCards'),puerta:suma('shotsOnTarget'),faltas:suma('foulsCommitted'),tiros:suma('totalShots'),l:lado(tl,L.score),v:lado(tv,V.score)};
   }catch(e){}
   consultando=false;if(vista==='h')pinta();
 }
@@ -326,7 +329,7 @@ function historial(l,q){
     const v=vivo[id];
     const ap=x.ap.map(s=>{
       if(s.ok!=null)return {...s,fin:true};
-      const total=v?.[s.k];if(total==null)return {...s,total:null};
+      const total=(s.lado?v?.[s.lado]:v)?.[s.k];if(total==null)return {...s,total:null};
       return {...s,total,fin:v.estado==='post',ok:v.estado==='post'?(s.tipo==='over'?total>s.lin:total<s.lin):null};
     });
     return {...x,ap,enJuego:v?.estado==='in',marcador:v?.marcador,fin:x.hecho||v?.estado==='post'};
