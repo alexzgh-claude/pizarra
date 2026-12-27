@@ -213,6 +213,23 @@ function propFinder(p){
 ${[['Modelo',pinto(x.mod,x.mod,Math.round(x.mod*100)+' %')],['Últimos '+x.de,pinto(x.n,x.n/x.de,`${x.n}/${x.de}`)],['Últimos '+x.tn,`${x.t}/${x.tn}`],['Esperadas',x.esp.toFixed(2)],['Cuota mínima',(1/x.mix).toFixed(2)]].map(([t,v])=>`<div class="row"><small>${t}</small><span>${v}</span></div>`).join('')}
 ${x.b365?`<div class="row"><small>Cuota Bet365</small><b class="hot" style="font-size:22px">${x.b365.toFixed(2)}</b></div>`:''}<input type="number" step="0.01" min="1" placeholder="Tu cuota" data-cu="${x.k}" data-pr="${x.mix}" value="${mias[x.k]??x.b365??''}" style="width:100%;margin-top:8px"><div class="row"><small>Valor estimado</small><b class="valor">${(mias[x.k]??x.b365)?Math.round(((mias[x.k]??x.b365)*x.mix-1)*100)+' %':'-'}</b></div></div>`).join('')||'<p>Todavía no hay datos suficientes de jugadores para este partido.</p>'}</div>`;
 }
+// Apuestas de interés por jugador: modelo (Poisson) y frecuencia en sus últimos 10 partidos
+function interesJugadores(p){
+  const out=[];
+  for(const q of [p.local,p.visitante]) for(const j of jugadoresDe(q,p.liga)){
+    if(j.pj<5||!(j.hist?.length>=5))continue;
+    for(const [i,t] of [[0,'faltas cometidas'],[1,'faltas recibidas'],[3,'tiros'],[4,'tiros a puerta'],[9,'paradas']]){
+      const u=j.hist.slice(-10).map(h=>h[2+i]).filter(x=>x!=null);if(u.length<5)continue;
+      for(const lin of [.5,1.5,2.5,3.5]){
+        const mod=masDe(j.t[i]??0,lin),n=u.filter(x=>x>lin).length,fr=n/u.length,mix=(mod+fr)/2;
+        if(mod>=.6&&mod<=.9&&fr>=.6)out.push({j,q,t,lin,mod,n,de:u.length,mix});
+      }
+    }
+  }
+  const vistos=new Set();
+  return out.sort((a,b)=>b.mix-a.mix).filter(x=>!vistos.has(x.j.id)&&vistos.add(x.j.id)).slice(0,8)
+    .map(x=>`<div class="card"><small>${x.q.nombre}</small><div style="margin:8px 0">${foto(x.j)}<b>${x.j.nombre}</b></div><b>Más de ${x.lin} ${x.t}</b><br><small>Modelo ${Math.round(x.mod*100)} % · ${x.n} de ${x.de} · cuota mínima ${(1/x.mix).toFixed(2)}</small></div>`).join('')||'<div class="card"><small>Sin picks de jugadores todavía.</small></div>';
+}
 function ficha(p){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),c=p.cuotas||{};
   const caja=(t,v,s='')=>`<div class="card"><small>${t}</small><div><b>${v}</b></div><small>${s}</small></div>`;
@@ -225,6 +242,7 @@ ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠�
 <div class="grid">${top1(p,'Bet365')}${p.winamax?top1(p,'Winamax'):''}</div>
 ${comparar(p)}
 <h2>APUESTAS DE INTERÉS</h2><div class="tiles">${lineas(a,b).map(m=>caja('Esperado '+m.L.toFixed(1),m.txt,`${Math.round(m.pr*100)} % · interesa a cuota mayor de ${(1/m.pr).toFixed(2)}`)).join('')||caja('Sin datos','-')}</div>
+<h2>APUESTAS DE INTERÉS DE JUGADORES</h2><div class="tiles">${interesJugadores(p)}</div>
 <div class="grid"><div class="card"><h2>${p.puro?'MODELO + MERCADO':'MODELO'}</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small>${pinto(v,v/100,v+' %')}</div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><span>${A.forma.map(chip).join('')||'-'}</span><small>Forma</small><span>${B.forma.map(chip).join('')||'-'}</span></div></div>
 ${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
 }
@@ -247,7 +265,7 @@ function stakazos(l,q,raro){
 }
 const esc=t=>t.escudo?`<img class="esc" loading="lazy" decoding="async" src="${t.escudo}" alt="">`:'';
 let J=null,oj=0;
-const CJ=['Faltas cometidas','Faltas recibidas','Fueras de juego','Tiros','A puerta','Goles','Asistencias','Amarillas','Rojas'];
+const CJ=['Faltas cometidas','Faltas recibidas','Fueras de juego','Tiros','A puerta','Goles','Asistencias','Amarillas','Rojas','Paradas'];
 function jugadores(l,q){
   if(!J)return '<p>Todavía no hay datos de jugadores.</p>';
   const L=J.filter(j=>(!l||j.liga===l)&&(j.nombre+' '+j.equipo).toLowerCase().includes(q)&&j.pj>=(q?1:5)).map(j=>$('p').value?{...j,t:j.u,pj:j.pj10}:j).sort((a,b)=>b.t[oj]-a.t[oj]).slice(0,100);
