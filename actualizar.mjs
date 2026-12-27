@@ -91,6 +91,9 @@ async function estadisticas(code){
     }
     return e};
     const e={j:jug.length,nom,...media(jug),u10:media(jug.slice(-10))};
+    // partido a partido (últimos 20) para el gráfico
+    e.hist=jug.slice(-20).map(f=>{const l=f.HomeTeam===nom,h={f:f.Date.slice(0,5),r:l?f.AwayTeam:f.HomeTeam,c:l?1:0};
+      for(const [k,[x,y]] of Object.entries(col)) h[k]=f[x]!==''&&f[x]!=null?+f[l?x:y]:null; return h});
     out[id]=e;
   }
   return out;

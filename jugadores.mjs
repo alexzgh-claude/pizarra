@@ -33,8 +33,10 @@ for(const code of Object.keys(LIGAS)){
   }
 }
 const J={};
-for(const {liga,filas} of Object.values(cache).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))) for(const [id,nombre,equipo,...v] of filas){
-  const j=J[liga+id]??={liga,nombre,equipo,pj:0,t:K.map(()=>0),ult:[]};
+for(const {liga,filas,fecha} of Object.values(cache).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))) for(const [id,nombre,equipo,...v] of filas){
+  const j=J[liga+id]??={liga,nombre,equipo,pj:0,t:K.map(()=>0),ult:[],hist:[],id};
+  const rival=filas.find(x=>x[2]!==equipo)?.[2]||'';
+  j.hist=[...j.hist,[String(fecha).slice(5,10).split('-').reverse().join('/'),rival,...v]].slice(-20);
   j.equipo=equipo;j.pj++;j.ult=[...j.ult,v].slice(-10);v.forEach((x,i)=>j.t[i]+=x);
 }
 fs.writeFileSync(F,JSON.stringify(cache));
