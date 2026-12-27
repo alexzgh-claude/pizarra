@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pizarra: análisis de fútbol</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" href="data.json" as="fetch" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0a0c10;--s:#12151c;--l:#222733;--t:#f3f5f9;--m:#8b93a5;--g:#3ee6a0;--a:#6d7cff}
 *{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--t);font:15px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -37,6 +37,10 @@ tr:hover td{background:#ffffff08}td:first-child{position:sticky;left:0;backgroun
 .pie{height:40px;display:flex;flex-direction:column;align-items:center}.pie img{width:22px;height:22px;object-fit:contain}.pie small{font-size:10px}
 .ref{position:absolute;left:0;right:0;border-top:2px dashed #fff9;pointer-events:none;z-index:1}.ref span{position:absolute;right:0;top:-20px;font-size:12px;font-weight:700}
 .eq{background:none;border:0;border-radius:16px;padding:8px;cursor:pointer}.eq small{display:block;font-size:12px;font-weight:500;letter-spacing:0}.eq:hover{background:#ffffff0d}
+.estado{flex:none;width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-style:normal}.estado svg{width:17px;height:17px}
+.estado.bien{color:#3ee6a0;background:#3ee6a01f;box-shadow:inset 0 0 0 1px #3ee6a055}.estado.mal{color:#ff6b7a;background:#ff6b7a1f;box-shadow:inset 0 0 0 1px #ff6b7a55}.estado.curso{color:#ffc857;background:#ffc8571f;box-shadow:inset 0 0 0 1px #ffc85755;animation:pulso 1.6s ease-in-out infinite}@keyframes pulso{50%{opacity:.55}}
+.cuota{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;text-align:center;min-width:62px;padding:4px 10px;border-radius:12px;background:#ffffff0a;border:1px solid var(--l);line-height:1.25}.cuota small{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:-.1px}button,select,input{font-family:'Plus Jakarta Sans',system-ui,sans-serif}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de picks: cargando…</div>
@@ -292,6 +296,8 @@ function errores(l,q){
 }
 let I={},solo=false;
 fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;if(D&&vista==='h')pinta()}).catch(()=>{});
+// Iconos de estado: acertada, fallada o en curso
+const icono=ok=>`<i class="estado ${ok==null?'curso':ok?'bien':'mal'}" role="img" aria-label="${ok==null?'En curso':ok?'Acertada':'Fallada'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ok==null?'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>':ok?'<path d="M5 13l4 4L19 7"/>':'<path d="M7 7l10 10M17 7L7 17"/>'}</svg></i>`;
 // Historial: las apuestas de interés de cada partido. El marcador y las estadísticas se consultan en ESPN desde el navegador
 const ESPN={'Premier League':'eng.1','LaLiga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1'};
 const vivo={};let consultando=false,ultima=0;
@@ -327,7 +333,7 @@ function historial(l,q){
   }).filter(x=>x.enJuego||x.fin).sort((a,b)=>b.enJuego-a.enJuego||b.fecha.localeCompare(a.fecha));
   const res=filas.flatMap(x=>x.ap).filter(s=>s.fin&&s.ok!=null),ok=res.filter(s=>s.ok).length;
   return `<h2>APUESTAS DE INTERÉS${res.length?` · ${ok} de ${res.length} (${Math.round(ok/res.length*100)} %)`:''}</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button>
-<div class="grid" style="margin-top:16px">${filas.slice(0,40).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row"><span>${s.fin&&s.ok!=null?(s.ok?'✅':'❌'):'⏳'} ${s.txt}</span><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
+<div class="grid" style="margin-top:16px">${filas.slice(0,40).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota">${s.cuota?`<small>Bet365</small>${s.cuota.toFixed(2)}`:s.pr?`<small>justa</small>${(100/s.pr).toFixed(2)}`:'-'}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
