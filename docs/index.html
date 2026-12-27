@@ -292,11 +292,20 @@ function errores(l,q){
 }
 let I={},solo=false;
 fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;if(D&&vista==='h')pinta()}).catch(()=>{});
+// Todos los picks: con cuota (picks.json) y de interés (interes.json), también los pendientes
+let PK={};
+fetch('picks.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{PK=x;if(D&&vista==='h')pinta()}).catch(()=>{});
+const marca=ok=>ok==null?'⏳':ok?'✅':'❌';
+function picksCuota(q){
+  const nom={mas:'Más de 2,5 goles',menos:'Menos de 2,5 goles',X:'Empate',1:'Gana el local',2:'Gana el visitante'};
+  const L=Object.values(PK).filter(x=>x.partido.toLowerCase().includes(q)&&(!solo||x.ok)).sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,60);
+  return '<h2>PICKS CON CUOTA</h2>'+(L.length?`<div class="card w"><table><tr><th>Partido</th><th>Pick</th><th>Cuota</th><th>Estado</th></tr>${L.map(x=>`<tr><td>${x.partido}<br><small>${new Date(x.fecha).toLocaleDateString('es-ES')}</small></td><td>${nom[x.k]}</td><td>${x.cuota.toFixed(2)}</td><td>${marca(x.ok)}</td></tr>`).join('')}</table></div>`:`<p>${solo?'Todavía no hay aciertos.':'Todavía no hay ningún pick apuntado.'}</p>`);
+}
 function historial(l,q){
-  const P=Object.values(I).filter(x=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)&&x.ap.some(s=>s.ok!=null)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const P=Object.values(I).filter(x=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   const todas=P.flatMap(x=>x.ap).filter(s=>s.ok!=null),ok=todas.filter(s=>s.ok).length;
-  if(!todas.length)return '<h2>APUESTAS DE INTERÉS</h2><p>Todavía no hay ninguna resuelta. Aparecerán cuando terminen partidos apuntados.</p>';
-  return `<h2>${ok} acertadas de ${todas.length} (${Math.round(ok/todas.length*100)} %)</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button><div class="grid" style="margin-top:16px">${P.slice(0,40).map(x=>`<div class="card"><small>${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b></div>${x.ap.filter(s=>s.ok!=null&&(!solo||s.ok)).map(s=>`<div class="row"><span>${s.ok?'✅':'❌'} ${s.txt}</span><small>salió ${s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')}</div>`;
+  return `<button id="solo" class="${solo?'on':''}">Solo acertadas</button>${picksCuota(q)}
+<h2>APUESTAS DE INTERÉS${todas.length?` · ${ok} de ${todas.length} (${Math.round(ok/todas.length*100)} %)`:''}</h2><div class="grid">${P.slice(0,40).map(x=>`<div class="card"><small>${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b></div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row"><span>${marca(s.ok)} ${s.txt}</span><small>${s.ok==null?'pendiente':'salió '+s.total}</small></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>Todavía no hay partidos apuntados.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
