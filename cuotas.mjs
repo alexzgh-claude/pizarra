@@ -7,7 +7,7 @@ const get=async(ruta,q)=>{
   if(!r.ok) throw new Error(`${ruta} HTTP ${r.status} ${(await r.text()).slice(0,200)}`);
   await espera(2500); return r.json();
 };
-const limpia=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
+const limpia=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','real','deportivo','sporting','sad'].includes(w));
 const parecido=(a,b)=>limpia(a).some(x=>limpia(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 
 // Control: partidos y goles deben coincidir entre football-data.org y football-data.co.uk
@@ -80,8 +80,12 @@ else try{
     return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
   };
   const deJugador=new Set();
+  for(const id of [238,54]) if(!fx.some(f=>f.tournamentId===id)) try{
+    const extra=await get('fixtures',{tournamentId:id,from:dia(0),to:dia(8)});
+    fx.push(...extra); console.log('Partidos de OddsPapi para el torneo',id+':',extra.length);
+  }catch(e){console.log('Torneo',id,e.message)}
   for(const casa of ['bet365',wina].filter(Boolean)){
-    let n=0;
+    let n=0; const asignados=new Set();
     try{
       // una sola petición para las cinco ligas
       const pedir=t=>get('odds-by-tournaments',{tournamentIds:t,bookmaker:casa});
@@ -114,11 +118,17 @@ else try{
           }
         }
         const {extra,...c}=leer(p,m);
+        asignados.add(f.fixtureId);
         if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
         else p.winamax={...c,extra};
         n++;
       }
     }catch(e){console.log(casa,e.message)}
+    for(const id of [238,54]){
+      const sin=fx.filter(f=>f.tournamentId===id&&!asignados.has(f.fixtureId)).slice(0,3).map(f=>`${f.participant1Name} - ${f.participant2Name} (${f.startTime})`);
+      const nuestros=D.partidos.filter(p=>p.liga===(id===238?'Liga Portugal':'LaLiga Hypermotion')).slice(0,3).map(p=>`${p.local.nombre} - ${p.visitante.nombre} (${p.fecha})`);
+      console.log(casa,'torneo',id,'| sin asignar en OddsPapi:',sin.join('; ')||'ninguno','| en la web:',nuestros.join('; ')||'ninguno');
+    }
     console.log('Partidos con cuota de',casa+':',n,Object.fromEntries(Object.keys(TORNEOS).map(l=>[l,D.partidos.filter(p=>p.liga===l&&(casa==='bet365'?p.cuotas?.bet365:p.winamax)).length])));
   }
   console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
