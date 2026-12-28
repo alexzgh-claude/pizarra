@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 const TOKEN=process.env.FOOTBALL_TOKEN;
 if(!TOKEN) throw new Error('Falta FOOTBALL_TOKEN');
-const LIGAS={PL:'Premier League',PD:'LaLiga',SA:'Serie A',BL1:'Bundesliga',FL1:'Ligue 1'};
+const LIGAS={PL:'Premier League',PD:'LaLiga',SA:'Serie A',BL1:'Bundesliga',FL1:'Ligue 1',PPL:'Liga Portugal',SD:'LaLiga Hypermotion'};
 const read=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
 const hist=read('docs/historial.json',{}), partidos=[], ahora=Date.now();
 const pois=(l,k)=>{let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p};
@@ -32,7 +32,23 @@ const prueba={n:0,modelo:0,base:0};
 const DATOS={}, casos=[];
 const res=q=>{const {home:x,away:y}=q.score.fullTime;return x>y?0:x===y?1:2};
 const brier=(p,m)=>p.reduce((t,v,i)=>t+(v-(i===res(m)))**2,0);
+// Segunda división no está en el plan gratuito de football-data.org: se monta desde football-data.co.uk
+async function segunda(){
+  const hoy=new Date(),y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
+  const csv=async u=>{const r=await fetch(u);if(!r.ok)return [];const [c,...l]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(x=>x.split(','));return l.map(x=>Object.fromEntries(c.map((k,i)=>[k,x[i]])))};
+  const partido=(f,fin)=>{const [d,m,a]=f.Date.split('/'),eq=n=>({id:'sd-'+n,shortName:n});
+    return {id:`sd-${a}${m}${d}-${f.HomeTeam}`,utcDate:`${a.length===2?'20'+a:a}-${m}-${d}T${f.Time||'12:00'}:00Z`,status:fin?'FINISHED':'TIMED',homeTeam:eq(f.HomeTeam),awayTeam:eq(f.AwayTeam),score:{fullTime:{home:fin?+f.FTHG:null,away:fin?+f.FTAG:null}}}};
+  const jugados=(await csv(`https://www.football-data.co.uk/mmz4281/${y}${y+1}/SP2.csv`)).filter(f=>f.HomeTeam&&f.FTHG);
+  const prox=(await csv('https://www.football-data.co.uk/fixtures.csv')).filter(f=>f.Div==='SP2');
+  return [...jugados.map(f=>partido(f,true)),...prox.map(f=>partido(f,false))];
+}
 for(const code of Object.keys(LIGAS)){
+  if(code==='SD'){
+    try{DATOS.SD=await segunda()}catch(e){DATOS.SD=[];console.log('Segunda:',e.message)}
+    const fin=DATOS.SD.filter(m=>m.status==='FINISHED');
+    for(const m of fin){const prev=fin.filter(q=>Date.parse(q.utcDate)<Date.parse(m.utcDate));if(prev.length>=40)casos.push({m,prev})}
+    continue;
+  }
   const r=await fetch(`https://api.football-data.org/v4/competitions/${code}/matches`,{headers:{'X-Auth-Token':TOKEN}});
   if(!r.ok) throw new Error(`${code}: HTTP ${r.status}`);
   DATOS[code]=(await r.json()).matches;
@@ -61,7 +77,7 @@ if(validar.length){
 console.log('Parámetros',CFG);
 
 // Estadísticas por equipo (córners, tiros, faltas, tarjetas) de football-data.co.uk
-const CSV={PL:'E0',PD:'SP1',SA:'I1',BL1:'D1',FL1:'F1'}, equipos=[];
+const CSV={PL:'E0',PD:'SP1',SA:'I1',BL1:'D1',FL1:'F1',PPL:'P1',SD:'SP2'}, equipos=[];
 const hoy=new Date(), y0=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
 async function estadisticas(code){
   const r=await fetch(`https://www.football-data.co.uk/mmz4281/${y0}${y0+1}/${CSV[code]}.csv`);

@@ -1,6 +1,6 @@
 // Estadísticas por jugador desde el feed público de ESPN (no oficial, sin clave; puede cambiar sin aviso)
 import fs from 'node:fs';
-const LIGAS={'eng.1':'Premier League','esp.1':'LaLiga','ita.1':'Serie A','ger.1':'Bundesliga','fra.1':'Ligue 1'};
+const LIGAS={'eng.1':'Premier League','esp.1':'LaLiga','ita.1':'Serie A','ger.1':'Bundesliga','fra.1':'Ligue 1','por.1':'Liga Portugal','esp.2':'LaLiga Hypermotion'};
 const K=['foulsCommitted','foulsSuffered','offsides','totalShots','shotsOnTarget','totalGoals','goalAssists','yellowCards','redCards','saves'];
 const F='docs/jugadores-cache.json', cache=fs.existsSync(F)?JSON.parse(fs.readFileSync(F)):{};
 const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
@@ -12,7 +12,7 @@ for(const code of Object.keys(LIGAS)){
   // día a día: ESPN rechaza (HTTP 400) la consulta por rangos
   let fallos=0;
   const fallo=(u,e)=>{if(fallos++<3)console.log('Jugadores, fallo:',e.message,u)};
-  const inicio=Object.values(cache).filter(x=>x.v===2).length>500?Date.now()-10*864e5:Date.UTC(año,7,1);
+  const inicio=Object.values(cache).some(x=>x.v===2&&x.liga===LIGAS[code])?Date.now()-10*864e5:Date.UTC(año,7,1);
   for(let t=inicio;t<=Date.now()&&fallos<20;t+=864e5){
     const lista=`${base}/scoreboard?dates=${dia(new Date(t))}`;
     let events=[];
