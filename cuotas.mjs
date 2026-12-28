@@ -1,11 +1,14 @@
 // Cuotas prepartido de Bet365 a través de OddsPapi. Plan gratis: 250 peticiones al mes (aquí ~6 al día)
 import fs from 'node:fs';
-const KEY=process.env.ODDS_KEY, TORNEOS={'Premier League':17,'LaLiga':8,'Serie A':23,'Bundesliga':35,'Ligue 1':34,'Liga Portugal':238,'LaLiga Hypermotion':54};
+const KEY=process.env.ODDS_KEY, TORNEOS={'Premier League':17,'LaLiga':8,'Serie A':23,'Bundesliga':35,'Ligue 1':34,'Champions League':7};
 const espera=ms=>new Promise(ok=>setTimeout(ok,ms));
 const get=async(ruta,q)=>{
-  const r=await fetch(`https://api.oddspapi.io/v4/${ruta}?${new URLSearchParams({...q,apiKey:KEY})}`);
-  if(!r.ok) throw new Error(`${ruta} HTTP ${r.status} ${(await r.text()).slice(0,200)}`);
-  await espera(2500); return r.json();
+  for(let intento=1;;intento++){
+    const r=await fetch(`https://api.oddspapi.io/v4/${ruta}?${new URLSearchParams({...q,apiKey:KEY})}`);
+    if(r.ok){const d=await r.json();await espera(2500);return d}
+    const texto=(await r.text()).slice(0,200);await espera(3000);
+    if(r.status!==429||intento>=3) throw new Error(`${ruta} HTTP ${r.status} ${texto}`); // 429: esperar y repetir
+  }
 };
 const limpia=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','real','deportivo','sporting','sad'].includes(w));
 const parecido=(a,b)=>limpia(a).some(x=>limpia(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
@@ -14,7 +17,7 @@ const parecido=(a,b)=>limpia(a).some(x=>limpia(b).some(y=>x.startsWith(y.slice(0
 {
   const D=JSON.parse(fs.readFileSync('docs/data.json')), vistos=new Map();
   for(const p of D.partidos) for(const q of [p.local,p.visitante]){
-    const e=q.est; if(!e?.gf) continue;
+    const e=q.est; if(!e?.gf||p.liga==='Champions League') continue;
     const df=q.gf-Math.round(e.gf[0]*e.j), dc=q.gc-Math.round(e.gf[1]*e.j);
     const ok=(q.j===e.j&&!df&&!dc)||(q.j===e.j+1&&df>=0&&dc>=0); // un partido de retraso
     q.fiable=ok; vistos.set(q.nombre,ok?null:`${q.nombre}: ${q.j} partidos y ${q.gf}-${q.gc} frente a ${e.j} y ${Math.round(e.gf[0]*e.j)}-${Math.round(e.gf[1]*e.j)}`);
@@ -80,8 +83,8 @@ else try{
     return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
   };
   const deJugador=new Set();
-  for(const id of [238,54]) if(!fx.some(f=>f.tournamentId===id)) try{
-    const extra=await get('fixtures',{tournamentId:id,from:dia(0),to:dia(8)});
+  for(const id of [7]) if(!fx.some(f=>f.tournamentId===id)) try{
+    const extra=await get('fixtures',{tournamentId:id,from:dia(0),to:dia(40)});
     fx.push(...extra); console.log('Partidos de OddsPapi para el torneo',id+':',extra.length);
   }catch(e){console.log('Torneo',id,e.message)}
   for(const casa of ['bet365',wina].filter(Boolean)){
@@ -89,11 +92,9 @@ else try{
     try{
       // una sola petición para las cinco ligas
       const pedir=t=>get('odds-by-tournaments',{tournamentIds:t,bookmaker:casa});
-      let odds;
-      try{odds=await pedir(ids)}catch(e){
-        const t=Object.values(TORNEOS);console.log('Se piden las ligas en dos grupos:',e.message);
-        odds=[...await pedir(t.slice(0,5).join(',')),...await pedir(t.slice(5).join(','))];
-      }
+      // máximo 5 ligas por petición
+      const t=Object.values(TORNEOS), odds=[];
+      for(let i=0;i<t.length;i+=5) try{odds.push(...await pedir(t.slice(i,i+5).join(',')))}catch(e){console.log(casa,e.message)}
       for(const o of odds){
         const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.[casa]?.markets;
         if(!f||!m) continue;
@@ -124,11 +125,6 @@ else try{
         n++;
       }
     }catch(e){console.log(casa,e.message)}
-    for(const id of [238,54]){
-      const sin=fx.filter(f=>f.tournamentId===id&&!asignados.has(f.fixtureId)).slice(0,3).map(f=>`${f.participant1Name} - ${f.participant2Name} (${f.startTime})`);
-      const nuestros=D.partidos.filter(p=>p.liga===(id===238?'Liga Portugal':'LaLiga Hypermotion')).slice(0,3).map(p=>`${p.local.nombre} - ${p.visitante.nombre} (${p.fecha})`);
-      console.log(casa,'torneo',id,'| sin asignar en OddsPapi:',sin.join('; ')||'ninguno','| en la web:',nuestros.join('; ')||'ninguno');
-    }
     console.log('Partidos con cuota de',casa+':',n,Object.fromEntries(Object.keys(TORNEOS).map(l=>[l,D.partidos.filter(p=>p.liga===l&&(casa==='bet365'?p.cuotas?.bet365:p.winamax)).length])));
   }
   console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
@@ -204,7 +200,7 @@ try{
   }
   console.log('Apuestas de interés con cuota de Bet365:',D.partidos.reduce((n,p)=>n+(p.top5?.filter(x=>x.cuota).length||0),0));
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
-  const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1','Liga Portugal':'P1','LaLiga Hypermotion':'SP2'};
+  const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1'};
   const hoy=new Date(), y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100;
   const pendientes=Object.values(H).filter(x=>!x.hecho&&Date.parse(x.fecha)<Date.now());
   for(const liga of new Set(pendientes.map(x=>x.liga))){

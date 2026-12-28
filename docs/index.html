@@ -280,7 +280,7 @@ fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;
 // Iconos de estado: acertada, fallada o en curso
 const icono=ok=>`<i class="estado ${ok==null?'curso':ok?'bien':'mal'}" role="img" aria-label="${ok==null?'En curso':ok?'Acertada':'Fallada'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ok==null?'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>':ok?'<path d="M5 13l4 4L19 7"/>':'<path d="M7 7l10 10M17 7L7 17"/>'}</svg></i>`;
 // Historial: las apuestas de interés de cada partido. El marcador y las estadísticas se consultan en ESPN desde el navegador
-const ESPN={'Premier League':'eng.1','LaLiga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1','Liga Portugal':'por.1','LaLiga Hypermotion':'esp.2'};
+const ESPN={'Premier League':'eng.1','LaLiga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1','Champions League':'uefa.champions'};
 const vivo={};let consultando=false,ultima=0;
 const palabras=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
 const coincide=(x,y)=>palabras(x).filter(a=>palabras(y).some(b=>a.startsWith(b.slice(0,5))||b.startsWith(a.slice(0,5)))).length;

@@ -1,6 +1,6 @@
 // Estadísticas por jugador desde el feed público de ESPN (no oficial, sin clave; puede cambiar sin aviso)
 import fs from 'node:fs';
-const LIGAS={'eng.1':'Premier League','esp.1':'LaLiga','ita.1':'Serie A','ger.1':'Bundesliga','fra.1':'Ligue 1','por.1':'Liga Portugal','esp.2':'LaLiga Hypermotion'};
+const LIGAS={'eng.1':'Premier League','esp.1':'LaLiga','ita.1':'Serie A','ger.1':'Bundesliga','fra.1':'Ligue 1'};
 const K=['foulsCommitted','foulsSuffered','offsides','totalShots','shotsOnTarget','totalGoals','goalAssists','yellowCards','redCards','saves'];
 const F='docs/jugadores-cache.json', cache=fs.existsSync(F)?JSON.parse(fs.readFileSync(F)):{};
 const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
@@ -33,7 +33,7 @@ for(const code of Object.keys(LIGAS)){
   }
 }
 const J={};
-for(const {liga,filas,fecha} of Object.values(cache).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))) for(const [id,nombre,equipo,...v] of filas){
+for(const {liga,filas,fecha} of Object.values(cache).filter(x=>Object.values(LIGAS).includes(x.liga)).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))) for(const [id,nombre,equipo,...v] of filas){
   const j=J[liga+id]??={liga,nombre,equipo,pj:0,t:K.map(()=>0),ult:[],hist:[],id};
   const rival=filas.find(x=>x[2]!==equipo)?.[2]||'';
   j.hist=[...j.hist,[String(fecha).slice(5,10).split('-').reverse().join('/'),rival,...v]].slice(-20);
