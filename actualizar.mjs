@@ -50,7 +50,7 @@ for(const code of Object.keys(LIGAS)){
     continue;
   }
   const r=await fetch(`https://api.football-data.org/v4/competitions/${code}/matches`,{headers:{'X-Auth-Token':TOKEN}});
-  if(!r.ok) throw new Error(`${code}: HTTP ${r.status}`);
+  if(!r.ok){console.log('Liga omitida:',code,'HTTP',r.status);DATOS[code]=[];await new Promise(ok=>setTimeout(ok,7000));continue}
   DATOS[code]=(await r.json()).matches;
   const fin=DATOS[code].filter(m=>m.status==='FINISHED');
   for(const m of fin){
