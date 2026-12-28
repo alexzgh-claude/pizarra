@@ -50,6 +50,12 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:-.1px}b
 .franja{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;text-align:center}.franja>div{flex:1;min-width:90px}.franja small{display:block}.franja b{font-size:18px}
 .ultimos{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}.ultimos>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;border:1px solid}.ultimos .si{border-color:#3ee6a055;background:#3ee6a014}.ultimos .no{border-color:#ff6b7a55;background:#ff6b7a14}.ultimos b{font-size:20px}.ultimos img{width:22px;height:22px;object-fit:contain}
 @media(max-width:640px){.par{grid-template-columns:1fr}.cab .nom{font-size:22px}.foto.aro{width:72px;height:72px}.oro b{font-size:20px}.gordo{font-size:46px}}
+main{max-width:1320px;padding:48px 32px}body{font-size:16px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:26px}.card{padding:32px;border-radius:24px;box-shadow:0 10px 30px #0004;background:linear-gradient(180deg,#151924,var(--s))}button.card{padding:28px}
+.tiles{gap:18px;margin-bottom:32px}.tiles .card{padding:24px}.row{margin:12px 0}td,th{padding:18px 16px}h2{margin-top:44px}.chips{gap:10px;margin-bottom:22px}button,select,input{padding:12px 22px}
+.fj{max-width:1080px;margin:24px auto}.fj>.card,.fj .par{margin-bottom:22px}.par{gap:22px}.cab{gap:28px}.cab .nom{font-size:38px}.cab .logo{width:110px;height:110px}.vs{padding:24px 32px;font-size:18px}.gordo{font-size:76px}.oro b{font-size:34px}.franja{padding:28px}.franja b{font-size:22px}
+.graf{gap:12px;padding-top:34px}.ultimos{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px}.ultimos>div{padding:16px 6px;border-radius:16px}.ultimos img{width:30px;height:30px}
+@media(max-width:640px){main{padding:22px 14px}.grid{grid-template-columns:1fr;gap:16px}.card,button.card{padding:20px;border-radius:20px}.tiles{gap:12px}.tiles .card{padding:16px}td,th{padding:12px 10px}h2{margin-top:30px}.cab .nom{font-size:24px}.cab .logo{width:72px;height:72px}.gordo{font-size:52px}.oro b{font-size:22px}.graf{gap:6px}.ultimos{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
 <div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de apuestas de interés: cargando…</div>
@@ -395,30 +401,30 @@ function equipoDe(nombre,liga){
 }
 // Ficha de jugador: cabecera, próximo partido, acierto, valor, casa/fuera, resumen, gráfico y últimos resultados
 const misCuotas={};
-function fichaJugador(o,ops,L,todos,linea,grafico,escudo){
+function fichaJugador(o,ops,L,todos,linea,grafico,escudo,jug){
   const media=l=>l.reduce((s,x)=>s+x.v,0)/(l.length||1),sobre=l=>l.filter(x=>x.v>linea).length;
   const pct=l=>l.length?Math.round(sobre(l)/l.length*100):0,frac=l=>l.length?`${sobre(l)}/${l.length} · ${pct(l)} %`:'-';
-  const mod=masDe(o.t[dk]??0,linea),ult=todos.slice(-10),prob=ult.length?(mod+sobre(ult)/ult.length)/2:mod;
+  const temporada=(jug?o.t[dk]:o[dk]?.[0])??0,mod=masDe(temporada,linea),ult=todos.slice(-10),prob=ult.length?(mod+sobre(ult)/ult.length)/2:mod;
   const mio=escudo&&D.partidos.find(p=>p.liga===o.liga&&[p.local,p.visitante].some(q=>equipoDe(q.est?.nom||q.nombre,p.liga)===escudo));
   const casa=mio?equipoDe(mio.local.est?.nom||mio.local.nombre,mio.liga)===escudo:null;
   // casa o fuera se deduce cruzando la fecha con los partidos de su equipo
-  const sede=todos.filter(x=>{const h=escudo?.hist?.find(h=>h.f===x.f);return h&&casa!=null&&!!h.c===casa});
-  const stat=ops.find(x=>x[0]===dk)[1].toLowerCase(),clave=o.liga+o.id+dk+linea;
-  const b365=mio&&(dk===0||dk===1)?cuotaJugador(mio,o.nombre,dk,linea):null,cuota=misCuotas[clave]??b365??'';
+  const sede=todos.filter(x=>{const h=jug?escudo?.hist?.find(h=>h.f===x.f):x;return h&&casa!=null&&!!h.c===casa});
+  const stat=ops.find(x=>x[0]===dk)[1].toLowerCase(),clave=o.liga+(o.id??o.nombre)+dk+linea;
+  const b365=jug&&mio&&(dk===0||dk===1)?cuotaJugador(mio,o.nombre,dk,linea):null,cuota=misCuotas[clave]??b365??'';
   const valor=cuota?Math.round((cuota*prob-1)*100):null;
   const lado=(q,fin)=>`<div class="lado${fin?' fin':''}">${esc(q)}<b>${q.nombre}</b></div>`;
   return `<div class="fj">
-<div class="card cab">${foto(o).replace('class="foto"','class="foto grande aro"')}<div style="flex:1;min-width:0"><small>${o.liga}${mio?' · '+new Date(mio.fecha).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</small><div class="nom">${o.nombre}</div><div>${escudo?esc(escudo):''}${o.equipo}</div></div>${casa==null?'':`<span class="pastilla">${casa?'Como local':'Como visitante'}</span>`}</div>
+<div class="card cab">${jug?foto(o).replace('class="foto"','class="foto grande aro"'):o.escudo?`<img class="logo" src="${o.escudo}" alt="">`:''}<div style="flex:1;min-width:0"><small>${o.liga}${mio?' · '+new Date(mio.fecha).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</small><div class="nom">${o.nombre}</div><div>${jug?(escudo?esc(escudo):'')+o.equipo:'Equipo'}</div></div>${casa==null?'':`<span class="pastilla">${casa?'Como local':'Como visitante'}</span>`}</div>
 ${mio?`<div class="card vs">${lado(mio.local)}<span>VS</span>${lado(mio.visitante,true)}</div>`:''}
 <div class="chips">${ops.map(([k,t])=>`<button data-k="${k}" class="${k===dk?'on':''}">${t}</button>`).join('')}</div>
 <div class="par"><div class="card acierto"><b class="tit">Más de ${linea} ${stat}</b><div class="gordo">${pct(L)} %</div><small>Últimos ${L.length} · ${sobre(L)}/${L.length} aciertos</small><div class="progreso"><i style="width:${pct(L)}%"></i></div></div>
 <div class="card casa"><b>${b365?'Bet365':'Tu cuota'}</b><input type="number" step="0.01" min="1" data-cj="${clave}" data-pr="${prob}" value="${cuota}" placeholder="0.00"><small>${b365?'Cuota guardada antes del partido':'Escribe la de tu casa'}</small></div></div>
 <div class="card oro"><div><small>Probabilidad estimada</small><b>${Math.round(prob*100)} %</b></div><div><small>Cuota justa</small><b>${prob>.01?(1/prob).toFixed(2):'-'}</b></div><div><small>Valor</small><b class="valor">${valor==null?'-':(valor>0?'+':'')+valor+' %'}</b></div></div>
-<div class="card franja"><div><small>Últimos 5</small><b>${frac(todos.slice(-5))}</b></div><div><small>Media</small><b>${media(L).toFixed(2)}</b></div><div><small>Temporada</small><b>${(o.t[dk]??0).toFixed(2)}</b></div><div><small>Partidos</small><b>${o.pj}</b></div>${casa==null?'':`<div><small>${casa?'En casa':'Fuera'}</small><b>${frac(sede)}</b></div>`}</div>
+<div class="card franja"><div><small>Últimos 5</small><b>${frac(todos.slice(-5))}</b></div><div><small>Media</small><b>${media(L).toFixed(2)}</b></div><div><small>Temporada</small><b>${temporada.toFixed(2)}</b></div><div><small>Partidos</small><b>${jug?o.pj:o.j??todos.length}</b></div>${jug?'':`<div><small>En contra</small><b>${o[dk]?.[1]?.toFixed(2)??'-'}</b></div>`}${casa==null?'':`<div><small>${casa?'En casa':'Fuera'}</small><b>${frac(sede)}</b></div>`}</div>
 <div class="card"><h2>Gráfico</h2><div class="chips">${[5,10,20].map(n=>`<button data-n="${n}" class="${n===dn?'on':''}">Últimos ${n}</button>`).join('')}<button data-l="${linea-1}">− línea</button><button data-l="${linea+1}">+ línea</button></div>${grafico}</div>
 <h2>Últimos resultados <small>· línea ${linea} · el más reciente a la izquierda</small></h2>
 <div class="ultimos">${todos.slice(-10).reverse().map(x=>{const r=equipoDe(x.r,o.liga);return `<div class="${x.v>linea?'si':'no'}" title="${x.r}"><b>${x.v}</b>${r?.escudo?`<img src="${r.escudo}" alt="${x.r}">`:`<small>${x.r.slice(0,3)}</small>`}<small>${x.f}</small></div>`}).join('')}</div>
-<p><small>+18. Solo partidos de liga que ha jugado. No hay minutos ni titularidad. Las cuotas cambian: compruébalas en la casa.</small></p></div>`;
+<p><small>+18. Solo partidos de liga. ${jug?'No hay minutos ni titularidad.':''} Las cuotas cambian: compruébalas en la casa.</small></p></div>`;
 }
 function detalle(){
   const jug=det.tipo==='p', o=det.o;
@@ -430,14 +436,7 @@ function detalle(){
   const nombreStat=ops.find(x=>x[0]===dk)[1],escudo=jug?equipoDe(o.equipo,o.liga):o;
   const boton=(a,v,t,on)=>`<button ${a}="${v}" class="${on?'on':''}">${t}</button>`;
   const grafico=L.length?`<div class="graf"><div class="ref" style="bottom:${linea/max*180+44}px"><span>${linea}</span></div>${L.map(x=>{const r=equipoDe(x.r,o.liga);return `<div class="col" title="${x.r}"><b>${x.v}</b><div class="barra ${x.v>linea?'si':'no'}" style="height:${Math.max(3,x.v/max*180)}px"></div><div class="pie">${r?.escudo?`<img src="${r.escudo}" alt="${x.r}">`:`<small>${x.r.slice(0,3)}</small>`}<small>${x.f}${x.c==null?'':x.c?' C':' F'}</small></div></div>`}).join('')}</div>`:'<p>Sin partidos guardados todavía.</p>';
-  if(jug)return '<button id="atras">← Volver</button>'+fichaJugador(o,ops,L,todos,linea,grafico,escudo);
-  return `<button id="atras">← Volver</button>
-<div class="card" style="margin:16px 0;display:flex;gap:18px;align-items:center">${jug?foto(o).replace('class="foto"','class="foto grande"'):escudo?.escudo?`<img class="logo" src="${escudo.escudo}" alt="">`:''}<div><div style="font-size:26px;font-weight:800">${o.nombre}</div><small>${jug?(escudo?esc(escudo):'')+o.equipo:o.liga}</small></div></div>
-<div class="chips">${ops.map(([k,t])=>boton('data-k',k,t,k===dk)).join('')}</div>
-<div class="tiles">${[['Media ('+L.length+')',media.toFixed(2)],['Por encima de '+linea,`${ok}/${L.length}`],['Acierto',L.length?pinto(ok,ok/L.length,Math.round(ok/L.length*100)+' %'):'-']].map(([t,v])=>`<div class="card"><small>${t}</small><div class="hot" style="color:#fff">${v}</div></div>`).join('')}</div>
-<div class="card"><h2>${nombreStat}</h2><div class="chips">${[5,10,20].map(n=>boton('data-n',n,'Últimos '+n,n===dn)).join('')}${boton('data-l',linea-1,'− línea')}${boton('data-l',linea+1,'+ línea')}</div>
-${grafico}
-<small>Solo partidos de liga. ${jug?'Solo los que ha jugado; no hay minutos disponibles.':'C: en casa. F: fuera.'}</small></div>`;
+  return '<button id="atras">← Volver</button>'+fichaJugador(o,ops,L,todos,linea,grafico,escudo,jug);
 }
 function enlazar(){
   document.querySelectorAll('[data-cj]').forEach(i=>i.oninput=()=>{const c=+i.value,o=document.querySelector('.oro .valor'),v=c>1?Math.round((c*i.dataset.pr-1)*100):null;misCuotas[i.dataset.cj]=c>1?c:'';o.textContent=v==null?'-':(v>0?'+':'')+v+' %'});
