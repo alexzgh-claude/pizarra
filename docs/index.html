@@ -12,7 +12,7 @@ button{cursor:pointer}button:hover{border-color:#3a4256;background:#ffffff08}but
 aside button{text-align:left;border-color:transparent;color:var(--m);white-space:nowrap}aside button.on{background:#4ade9e17;color:var(--g);box-shadow:inset 3px 0 0 var(--g)}
 main{flex:1;min-width:0;max-width:1240px;margin:0 auto;padding:28px 36px 60px}.f{display:flex;gap:10px;flex-wrap:wrap}.f input[id=q]{flex:1;min-width:180px}
 .info{display:flex;flex-direction:column;gap:4px;margin:14px 0 26px;color:var(--m);font-size:13px}#hist{color:var(--t);font-size:14px;border-left:3px solid var(--g);padding:4px 14px}
-#v.entra{animation:entra .45s cubic-bezier(.22,.8,.3,1)}@keyframes entra{from{opacity:0;transform:translateY(12px)}}
+#v.entra>*{animation:entra .8s cubic-bezier(.33,0,.2,1) both}#v.entra>:nth-child(2){animation-delay:.07s}#v.entra>:nth-child(3){animation-delay:.14s}#v.entra>:nth-child(4){animation-delay:.21s}#v.entra>:nth-child(n+5){animation-delay:.28s}@keyframes entra{from{opacity:0;transform:translateY(18px)}}
 h2{font-size:19px;font-weight:800;margin:34px 0 14px}small{color:var(--m)}
 #v nav,.chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 22px;padding:4px 0;scrollbar-width:none}#v nav button,.chips button{white-space:nowrap;border-radius:99px;padding:8px 18px;color:var(--m)}#v nav button.on,.chips button.on,button.on{background:var(--t);border-color:var(--t);color:var(--bg)}
 .card{background:var(--s);border:1px solid var(--l);border-radius:20px;padding:24px;display:block;width:100%;text-align:left}
@@ -418,10 +418,10 @@ function abrir(){
     if(o){det={tipo:p?'p':'e',o};dk=null;dl=null;pinta();scrollTo(0,0)}
   });
 }
-let antes='';
+let antes='',finAnim;
 function pinta(){
   const clave=[vista,sel?.id,det?.o.nombre,tab].join(),caja=$('v');
-  if(clave!==antes){antes=clave;caja.classList?.remove('entra');void caja.offsetWidth;caja.classList?.add('entra')}
+  if(clave!==antes){antes=clave;caja.classList?.remove('entra');void caja.offsetWidth;caja.classList?.add('entra');clearTimeout(finAnim);finAnim=setTimeout(()=>caja.classList?.remove('entra'),1200)}
   const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
   if(vista==='j'||sel)cargarJugadores();
   if(det){$('v').innerHTML=detalle();enlazar();return}
