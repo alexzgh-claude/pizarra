@@ -52,7 +52,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:-.1px}b
 @media(max-width:640px){.par{grid-template-columns:1fr}.cab .nom{font-size:22px}.foto.aro{width:72px;height:72px}.oro b{font-size:20px}.gordo{font-size:46px}}
 </style>
 <main><h1>Pizarra</h1><small id="u">Cargando…</small>
-<div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de picks: cargando…</div>
+<div id="hist" class="card" style="margin-top:20px;padding:16px">Historial de apuestas de interés: cargando…</div>
 <nav><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="s">🔥 Stakazos</button><button data-v="x">⚠️ Errores de cuota</button><button data-v="j">Jugadores</button><button data-v="h">Historial</button></nav>
 <div class="f"><select id="l"><option value="">Todas las ligas</option></select><input id="q" placeholder="Buscar equipo"><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
 <div id="v"><div class="grid"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div></div><p style="margin-top:40px"><small>+18. Información estadística, sin garantías de acierto. Apostar puede causar adicción: juega con responsabilidad.</small></p></main>
@@ -304,7 +304,7 @@ function errores(l,q){
   return `<small>Desajustes grandes entre modelo y cuota. Lo más probable es que falle el modelo (bajas, rotaciones), no la casa. +18.</small><div class="grid">${L.sort((a,b)=>b.v-a.v).slice(0,3).map(x=>`<div class="card"><small>${x.p.liga} · ${x.casa} · ${new Date(x.p.fecha).toLocaleDateString('es-ES')}</small><div>${esc(x.p.local)}${x.p.local.nombre} - ${x.p.visitante.nombre}${esc(x.p.visitante)}</div><h2>${x.t}</h2><div class="row"><span class="hot">${x.cuota.toFixed(2)}</span><span>${pinto(x.pr,x.pr/100,x.pr+' %')}<br><small>Valor estimado +${Math.round(x.v*100)} %</small></span></div></div>`).join('')||'<p>Ahora mismo no hay ningún desajuste que cumpla las condiciones.</p>'}</div>`;
 }
 let I={},solo=false;
-fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;if(D&&vista==='h')pinta()}).catch(()=>{});
+fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;resumenHist();directo();if(D&&vista==='h')pinta()}).catch(()=>{});
 // Iconos de estado: acertada, fallada o en curso
 const icono=ok=>`<i class="estado ${ok==null?'curso':ok?'bien':'mal'}" role="img" aria-label="${ok==null?'En curso':ok?'Acertada':'Fallada'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ok==null?'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>':ok?'<path d="M5 13l4 4L19 7"/>':'<path d="M7 7l10 10M17 7L7 17"/>'}</svg></i>`;
 // Historial: las apuestas de interés de cada partido. El marcador y las estadísticas se consultan en ESPN desde el navegador
@@ -330,9 +330,22 @@ async function directo(){
     const lado=(t,g)=>({gf:+g,corners:de(t,'wonCorners'),amarillas:de(t,'yellowCards'),puerta:de(t,'shotsOnTarget'),faltas:de(t,'foulsCommitted'),tiros:de(t,'totalShots')});
     vivo[id]={estado,marcador:`${L.score}-${V.score}`,gf:+L.score+ +V.score,corners:suma('wonCorners'),amarillas:suma('yellowCards'),puerta:suma('shotsOnTarget'),faltas:suma('foulsCommitted'),tiros:suma('totalShots'),l:lado(tl,L.score),v:lado(tv,V.score)};
   }catch(e){}
-  consultando=false;if(vista==='h')pinta();
+  consultando=false;resumenHist();if(vista==='h')pinta();
 }
 setInterval(()=>{if(D&&vista==='h')directo()},60000);
+// Recuadro superior: apuestas de interés terminadas, 1 € en cada una
+function resumenHist(){
+  const r=[];
+  for(const [id,x] of Object.entries(I)) for(const s of x.ap){
+    if(s.ok!=null){r.push(s);continue}
+    const v=vivo[id];if(v?.estado!=='post')continue;
+    const total=(s.lado?v[s.lado]:v)?.[s.k];if(total!=null)r.push({...s,ok:s.tipo==='over'?total>s.lin:total<s.lin});
+  }
+  const caja=$('hist');if(!r.length){caja.textContent='Historial de apuestas de interés: todavía sin resultados.';return}
+  const ok=r.filter(s=>s.ok),con=r.filter(s=>s.cuota),ganadas=con.filter(s=>s.ok);
+  const cobrado=ganadas.reduce((t,s)=>t+s.cuota,0),neto=cobrado-con.length,sin=r.length-con.length;
+  caja.innerHTML=`<b>${ok.length} acertadas de ${r.length} (${Math.round(ok.length/r.length*100)} %)</b><br>`+(con.length?`1 € por apuesta en las ${con.length} con cuota: apostado ${con.length.toFixed(2)} €, cobrado ${cobrado.toFixed(2)} €, <b style="color:${neto>=0?'var(--g)':'#ff6b7a'}">beneficio ${neto>=0?'+':''}${neto.toFixed(2)} €</b>.`:'Ninguna tiene cuota guardada, así que no se puede calcular el dinero.')+(sin&&con.length?` <small>${sin} sin cuota no cuentan para el dinero.</small>`:'');
+}
 function historial(l,q){
   const filas=Object.entries(I).filter(([,x])=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).map(([id,x])=>{
     const v=vivo[id];
@@ -465,10 +478,7 @@ function pinta(){
 }
 onpopstate=()=>{det=null;sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
-fetch('picks.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(P=>{
-  const r=Object.values(P).filter(x=>x.ok!=null),g=r.reduce((s,x)=>s+(x.ok?x.cuota-1:-1),0);
-  $('hist').textContent=r.length?`Historial de picks (1 unidad cada uno): ${r.filter(x=>x.ok).length} aciertos de ${r.length}, balance ${g>0?'+':''}${g.toFixed(2)} unidades.`:'Historial de picks: todavía sin partidos resueltos.';
-}).catch(()=>{});
+
 Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([d,h])=>{
   D=d;const hechos=Object.values(h).filter(x=>x.real!=null),t=d.prueba;
   const ok=hechos.filter(x=>x.p.indexOf(Math.max(...x.p))===x.real).length;
