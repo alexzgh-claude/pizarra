@@ -1,6 +1,6 @@
 // Cuotas prepartido de Bet365 a través de OddsPapi. Plan gratis: 250 peticiones al mes (aquí ~6 al día)
 import fs from 'node:fs';
-const KEY=process.env.ODDS_KEY, TORNEOS={'Premier League':17,'LaLiga':8,'Serie A':23,'Bundesliga':35,'Ligue 1':34};
+const KEY=process.env.ODDS_KEY, TORNEOS={'Premier League':17,'LaLiga':8,'Serie A':23,'Bundesliga':35,'Ligue 1':34,'Liga Portugal':238,'LaLiga Hypermotion':54};
 const espera=ms=>new Promise(ok=>setTimeout(ok,ms));
 const get=async(ruta,q)=>{
   const r=await fetch(`https://api.oddspapi.io/v4/${ruta}?${new URLSearchParams({...q,apiKey:KEY})}`);
@@ -84,7 +84,12 @@ else try{
     let n=0;
     try{
       // una sola petición para las cinco ligas
-      const odds=await get('odds-by-tournaments',{tournamentIds:ids,bookmaker:casa});
+      const pedir=t=>get('odds-by-tournaments',{tournamentIds:t,bookmaker:casa});
+      let odds;
+      try{odds=await pedir(ids)}catch(e){
+        const t=Object.values(TORNEOS);console.log('Se piden las ligas en dos grupos:',e.message);
+        odds=[...await pedir(t.slice(0,5).join(',')),...await pedir(t.slice(5).join(','))];
+      }
       for(const o of odds){
         const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.[casa]?.markets;
         if(!f||!m) continue;
@@ -114,7 +119,7 @@ else try{
         n++;
       }
     }catch(e){console.log(casa,e.message)}
-    console.log('Partidos con cuota de',casa+':',n);
+    console.log('Partidos con cuota de',casa+':',n,Object.fromEntries(Object.keys(TORNEOS).map(l=>[l,D.partidos.filter(p=>p.liga===l&&(casa==='bet365'?p.cuotas?.bet365:p.winamax)).length])));
   }
   console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
