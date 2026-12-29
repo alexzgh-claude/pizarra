@@ -194,12 +194,13 @@ try{
           let cuota=null;
           if(!lado&&c) cuota=k==='gf'&&lin===2.5?c[tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota;
           // sin cuota solo valen líneas exigentes (55-75 %); con cuota, desde 55 %
-          if(!cuota||pr<.55||pr>.9) continue;
+          if(!cuota||cuota<1.2||cuota>3||pr<.55||pr>.9) continue;
           // frecuencia en los últimos 10 de cada equipo implicado
           const frec=(est,total)=>{const v=(est.hist||[]).slice(-10).map(h=>total?(h[k]==null||h[k+'C']==null?null:h[k]+h[k+'C']):h[k]).filter(x=>x!=null);return v.length>=5?v.filter(x=>tipo==='over'?x>lin:x<lin).length/v.length:null};
           const fr=(lado==='l'?[frec(a)]:lado==='v'?[frec(b)]:[frec(a,1),frec(b,1)]).filter(x=>x!=null);
           const media=fr.length?fr.reduce((s,x)=>s+x,0)/fr.length:null;
           if(media!=null&&media<.6) continue;
+          if((media==null?pr:(pr+media)/2)*cuota<=1) continue;
           const nota=media==null?pr:(pr+media)/2;
           ops.push({k,lado,tipo,lin,pr:Math.round(pr*100),cuota:cuota||undefined,nota,valor:cuota?nota*cuota-1:null,
             fr:media==null?undefined:Math.round(media*100),
@@ -207,13 +208,14 @@ try{
         }
     }
     // hasta 5: primero una por estadística y equipo; si faltan, una segunda línea de la misma
-    ops.sort((x,y)=>(y.valor>0)-(x.valor>0)||y.nota-x.nota);
+    ops.sort((x,y)=>y.nota-x.nota||y.valor-x.valor);
     const veces={}, elegidas=[];
     for(const max of [1,2]) for(const x of ops){
       const id=x.k+x.lado;
       if(elegidas.length<5&&!elegidas.includes(x)&&(veces[id]||0)<max){elegidas.push(x);veces[id]=(veces[id]||0)+1}
     }
     p.top5=elegidas.map(({nota,valor,...x})=>x);
+    if(Date.parse(p.fecha)>Date.now()&&!p.top5.length) delete H[p.id];
     if(Date.parse(p.fecha)>Date.now()&&p.top5.length) H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap:p.top5.map(x=>({...x}))};
   }
   console.log('Apuestas de interés con cuota de Bet365:',D.partidos.reduce((n,p)=>n+(p.top5?.filter(x=>x.cuota).length||0),0));
