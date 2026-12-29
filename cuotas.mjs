@@ -83,10 +83,8 @@ else try{
     return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
   };
   const deJugador=new Set();
-  for(const id of [7]) if(!fx.some(f=>f.tournamentId===id)) try{
-    const extra=await get('fixtures',{tournamentId:id,from:dia(0),to:dia(40)});
-    fx.push(...extra); console.log('Partidos de OddsPapi para el torneo',id+':',extra.length);
-  }catch(e){console.log('Torneo',id,e.message)}
+  // la Champions se juega a más de 8 días vista: sus partidos se piden aparte
+  try{fx.push(...await get('fixtures',{tournamentId:7,from:dia(0),to:dia(40)}))}catch(e){console.log('Champions:',e.message)}
   for(const casa of ['bet365',wina].filter(Boolean)){
     let n=0; const asignados=new Set();
     try{

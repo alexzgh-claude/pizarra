@@ -109,6 +109,16 @@ for(const [code,liga] of Object.entries(LIGAS)){
   const nombres={}, escudos={};
   for(const m of matches) for(const q of [m.homeTeam,m.awayTeam]) if(q.id){nombres[q.id]=q.shortName||q.name;escudos[q.id]=q.crest}
   for(const [id,e] of Object.entries(EST)) equipos.push({liga,nombre:nombres[id],escudo:escudos[id],...e});
+  // Champions: datos de liga si el equipo juega en las cinco grandes; si no, solo goles en Champions
+  if(code==='CL') for(const id of Object.keys(nombres)){
+    let g=GLOBAL[id];
+    if(!g){
+      const L=matches.filter(m=>m.status==='FINISHED'&&(m.homeTeam.id==id||m.awayTeam.id==id));
+      const media=k=>+(L.reduce((s,m)=>s+((m.homeTeam.id==id)===(k===0)?m.score.fullTime.home:m.score.fullTime.away),0)/(L.length||1)).toFixed(2);
+      g={j:L.length,gf:[media(0),media(1)]};
+    }
+    equipos.push({liga,nombre:nombres[id],escudo:escudos[id],...g});
+  }
   const fin=matches.filter(m=>m.status==='FINISHED').sort((a,b)=>a.utcDate.localeCompare(b.utcDate));
   const T={}, team=id=>T[id]??={j:0,gf:0,gc:0,pts:0,btts:0,cero:0,o25:0,forma:[],elo:1500};
   let gl=0,gv=0;
@@ -167,6 +177,12 @@ for(const [code,liga] of Object.entries(LIGAS)){
   }
 }
 partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
+// conservar las últimas cuotas de Bet365 y Winamax: si OddsPapi falla, no desaparecen
+for(const p of partidos){
+  const v=read('docs/data.json',{}).partidos?.find(x=>x.id===p.id); if(!v) continue;
+  if(v.cuotas?.bet365){p.cuotas=v.cuotas;p.extra=v.extra}
+  if(v.winamax) p.winamax=v.winamax;
+}
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));
 console.log(`${partidos.length} partidos`);
