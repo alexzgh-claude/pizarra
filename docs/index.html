@@ -246,7 +246,7 @@ function ficha(p){
 ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
 <div class="grid">${top1(p,'Bet365')}${p.winamax?top1(p,'Winamax'):''}</div>
 ${comparar(p)}
-<h2>TOP 5 APUESTAS DE INTERÉS</h2><div class="tiles">${(p.top5||[]).map((x,i)=>caja('#'+(i+1)+' · modelo '+x.pr+' %'+(x.fr!=null?' · frecuencia '+x.fr+' %':''),x.txt,x.cuota?'Bet365 '+x.cuota.toFixed(2)+' · cuota mínima '+(100/x.pr).toFixed(2):'Sin cuota de Bet365 · interesa desde '+(100/x.pr).toFixed(2)).replace(/<\/div>$/,campo(p.id,x)+'</div>')).join('')||caja('Sin datos','-')}</div>
+<h2>TOP 5 APUESTAS DE INTERÉS</h2><div class="tiles">${(p.top5||[]).filter(x=>x.cuota).map((x,i)=>caja('#'+(i+1)+' · modelo '+x.pr+' %'+(x.fr!=null?' · frecuencia '+x.fr+' %':''),x.txt,x.cuota?'Bet365 '+x.cuota.toFixed(2)+' · cuota mínima '+(100/x.pr).toFixed(2):'Sin cuota de Bet365 · interesa desde '+(100/x.pr).toFixed(2)).replace(/<\/div>$/,campo(p.id,x)+'</div>')).join('')||caja('Sin cuotas','Bet365 todavía no ha enviado líneas para este partido')}</div>
 <h2>APUESTAS DE INTERÉS DE JUGADORES</h2><div class="tiles">${interesJugadores(p)}</div>
 <div class="grid"><div class="card"><h2>${p.puro?'MODELO + MERCADO':'MODELO'}</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small>${pinto(v,v/100,v+' %')}</div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><span>${A.forma.map(chip).join('')||'-'}</span><small>Forma</small><span>${B.forma.map(chip).join('')||'-'}</span></div></div>
 ${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
@@ -284,13 +284,14 @@ fetch('interes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{I=x;
 const icono=ok=>`<i class="estado ${ok==null?'curso':ok?'bien':'mal'}" role="img" aria-label="${ok==null?'En curso':ok?'Acertada':'Fallada'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ok==null?'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>':ok?'<path d="M5 13l4 4L19 7"/>':'<path d="M7 7l10 10M17 7L7 17"/>'}</svg></i>`;
 // Historial: las apuestas de interés de cada partido. El marcador y las estadísticas se consultan en ESPN desde el navegador
 const ESPN={'Premier League':'eng.1','LaLiga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1','Champions League':'uefa.champions'};
-const vivo={};let consultando=false,ultima=0;
+let vivo={};try{vivo=JSON.parse(localStorage.getItem('finales'))||{}}catch(e){}
+const recordar=()=>{try{localStorage.setItem('finales',JSON.stringify(Object.fromEntries(Object.entries(vivo).filter(([,v])=>v.estado==='post'))))}catch(e){}};let consultando=false,ultima=0;
 const palabras=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
 const coincide=(x,y)=>palabras(x).filter(a=>palabras(y).some(b=>a.startsWith(b.slice(0,5))||b.startsWith(a.slice(0,5)))).length;
 async function directo(){
   if(consultando||Date.now()-ultima<60000)return;consultando=true;ultima=Date.now();
   const marcadores={},pedir=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
-  const lista=Object.entries(I).filter(([id,x])=>{const t=Date.parse(x.fecha);return t<Date.now()&&t>Date.now()-10*864e5&&!x.hecho&&vivo[id]?.estado!=='post'}).slice(0,40);
+  const lista=Object.entries(I).filter(([id,x])=>{const t=Date.parse(x.fecha);return t<Date.now()&&t>Date.now()-120*864e5&&!x.hecho&&vivo[id]?.estado!=='post'}).slice(0,40);
   for(const [id,x] of lista)try{
     const base=`https://site.api.espn.com/apis/site/v2/sports/soccer/${ESPN[x.liga]}`,dia=x.fecha.slice(0,10).replaceAll('-','');
     const ev=(marcadores[base+dia]??=(await pedir(`${base}/scoreboard?dates=${dia}`)).events||[]);
@@ -305,7 +306,7 @@ async function directo(){
     const lado=(t,g)=>({gf:+g,corners:de(t,'wonCorners'),amarillas:de(t,'yellowCards'),puerta:de(t,'shotsOnTarget'),faltas:de(t,'foulsCommitted'),tiros:de(t,'totalShots')});
     vivo[id]={estado,marcador:`${L.score}-${V.score}`,gf:+L.score+ +V.score,corners:suma('wonCorners'),amarillas:suma('yellowCards'),puerta:suma('shotsOnTarget'),faltas:suma('foulsCommitted'),tiros:suma('totalShots'),l:lado(tl,L.score),v:lado(tv,V.score)};
   }catch(e){}
-  consultando=false;resumenHist();if(vista==='h'&&document.activeElement?.tagName!=='INPUT')pinta();
+  consultando=false;recordar();resumenHist();if(vista==='h'&&document.activeElement?.tagName!=='INPUT')pinta();
 }
 setInterval(()=>{if(D&&vista==='h')directo()},60000);
 // Cuotas escritas a mano (se guardan en este navegador) y con preferencia sobre la recibida
@@ -355,7 +356,7 @@ function historial(l,q){
   }).filter(x=>x.enJuego||x.fin).sort((a,b)=>b.enJuego-a.enJuego||b.fecha.localeCompare(a.fecha));
   const res=filas.flatMap(x=>x.ap).filter(s=>s.fin&&s.ok!=null),ok=res.filter(s=>s.ok).length;
   return `<h2>APUESTAS DE INTERÉS${res.length?` · ${ok} de ${res.length} (${Math.round(ok/res.length*100)} %)`:''}</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button>
-<div class="grid" style="margin-top:16px">${filas.slice(0,40).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?'Tuya':s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
+<div class="grid" style="margin-top:16px">${filas.slice(0,200).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?'Tuya':s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
