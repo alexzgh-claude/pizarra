@@ -46,26 +46,7 @@ if(fs.existsSync('docs/jugadores-cache.json')){
   console.log('Contraste con ESPN: equipos emparejados',n);
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
 }
-if(!KEY) console.log('Bet365: falta el secreto ODDS_KEY');
-else try{
-  const D=JSON.parse(fs.readFileSync('docs/data.json'));
-  const F='docs/mercados.json';
-  let M=fs.existsSync(F)?JSON.parse(fs.readFileSync(F)):null;
-  if(!M){M=await get('markets',{sportId:10});fs.writeFileSync(F,JSON.stringify(M))}
-  const total=M.find(m=>+m.handicap===2.5&&/over.?under|total/i.test(m.marketName)&&!/corner|card|book|half|team|asian|player/i.test(m.marketName));
-  console.log('Mercado de goles:',total?.marketName||'no encontrado');
-  const dia=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
-  const fx=await get('fixtures',{sportId:10,from:dia(0),to:dia(8)});
-  // Winamax: el identificador exacto se consulta una vez y se guarda
-  const FB='docs/casa.json';
-  let wina=fs.existsSync(FB)?JSON.parse(fs.readFileSync(FB)):null;
-  if(!wina) try{
-    const slugs=(await get('bookmakers',{})).map(x=>x.slug).filter(x=>/winamax/i.test(x));
-    wina=['winamax.es','winamax.fr','winamax'].find(x=>slugs.includes(x))||slugs[0];
-    if(wina) fs.writeFileSync(FB,JSON.stringify(wina)); else console.log('Winamax no está en OddsPapi');
-  }catch(e){console.log('Winamax:',e.message)}
-  const usados=new Set(), ids=Object.values(TORNEOS).join(',');
-  const leer=(p,m)=>{
+  function leer(p,m,M,total){
     const precio=(mk,out)=>{const x=m[mk]?.outcomes?.[out]?.players?.['0'];return x&&x.active!==false?x.price:null};
     const sale=nombre=>total?.outcomes?.find(x=>new RegExp(nombre,'i').test(x.outcomeName))?.outcomeId;
     const extra=[];
@@ -74,7 +55,7 @@ else try{
       const nom=info.marketName;
       const g={'over under full time':'gf','corners - over under full time':'corners','bookings - over under full time':'amarillas','shots - over under full time':'tiros'}[nom.toLowerCase()]
         ||(/^both teams to score( full time)?$/i.test(nom)?'btts':null);
-      if(!g) continue; usados.add(nom);
+      if(!g) continue; 
       for(const o of info.outcomes||[]){
         const cuota=precio(mk,o.outcomeId), tipo=(o.outcomeName.match(/over|under|yes|no/i)||[])[0]?.toLowerCase();
         if(cuota&&tipo) extra.push({g,tipo,linea:+info.handicap,cuota});
@@ -82,58 +63,82 @@ else try{
     }
     return {1:precio(101,101),X:precio(101,102),2:precio(101,103),mas:precio(total?.marketId,sale('over')),menos:precio(total?.marketId,sale('under')),extra};
   };
-  const deJugador=new Set();
-  // la Champions se juega a más de 8 días vista: sus partidos se piden aparte
-  try{fx.push(...await get('fixtures',{tournamentId:7,from:dia(0),to:dia(40)}))}catch(e){console.log('Champions:',e.message)}
-  const recibidos=new Set();
-  for(const casa of ['bet365',wina].filter(Boolean)){
-    let n=0; const asignados=new Set();
-    try{
-      // una sola petición para las cinco ligas
-      const pedir=t=>get('odds-by-tournaments',{tournamentIds:t,bookmaker:casa});
-      // máximo 5 ligas por petición
-      const t=Object.values(TORNEOS), odds=[];
-      for(let i=0;i<t.length;i+=5) try{odds.push(...await pedir(t.slice(i,i+5).join(',')))}catch(e){console.log(casa,e.message)}
-      for(const o of odds){
-        const f=fx.find(f=>f.fixtureId===o.fixtureId), m=o.bookmakerOdds?.[casa]?.markets;
-        if(!f||!m) continue;
-        const liga=Object.keys(TORNEOS).find(k=>TORNEOS[k]===o.tournamentId);
-        // se elige el partido que más coincide; si hay empate no se asigna ninguno
-        const cand=D.partidos.filter(p=>(!liga||p.liga===liga)&&Math.abs(Date.parse(p.fecha)-Date.parse(f.startTime))<72e5)
-          .map(p=>[+parecido(p.local.nombre,f.participant1Name)+ +parecido(p.visitante.nombre,f.participant2Name),p]).sort((x,y)=>y[0]-x[0]);
-        const p=cand[0]?.[0]&&cand[0][0]!==cand[1]?.[0]?cand[0][1]:null;
-        if(!p) continue;
-        // solo para saber qué mercados de jugador devuelve la casa
-        for(const mk of Object.keys(m)){const i=M.find(x=>String(x.marketId)===mk);if(i&&(/player|scorer/i.test(i.marketName)||Object.values(m[mk].outcomes||{}).some(o=>Object.keys(o.players||{}).some(k=>k!=='0'))))deJugador.add(i.marketName)}
-        // cuotas de faltas por jugador, si la casa las devuelve
-        if(casa==='bet365') for(const mk of Object.keys(m)){
-          const info=M.find(x=>String(x.marketId)===mk); if(!info||!/foul/i.test(info.marketName)) continue;
-          for(const [oid,o] of Object.entries(m[mk].outcomes||{})){
-            const nombre=info.outcomes?.find(x=>String(x.outcomeId)===oid)?.outcomeName||'';
-            for(const [k,j] of Object.entries(o.players||{})){
-              if(k==='0'||!j.playerName||!j.price||j.active===false||/under|^no$/i.test(nombre)) continue;
-              const mas=nombre.match(/(\d)\s*\+/), linea=+info.handicap||(mas?+mas[1]-.5:.5);
-              (p.jug??=[]).push({n:j.playerName,t:/drawn|won|suffered|be fouled/i.test(info.marketName)?1:0,linea,cuota:j.price});
-            }
-          }
+
+// OddsPapi con presupuesto: /account es gratis; cada otra llamada (también las fallidas) cuenta
+if(!KEY) console.log('Falta el secreto ODDS_KEY');
+else try{
+  const leerF=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
+  const D=leerF('docs/data.json'), ahora=Date.now(), hoy=new Date().toISOString().slice(0,10);
+  const C=leerF('docs/consumo.json',{}); if(C.dia!==hoy){C.dia=hoy;C.n=0;C.wina=false} C.ultima??={};
+  const FX=leerF('docs/fx.json',{lista:{},t:0,cl:0}), M=leerF('docs/mercados.json',null);
+  const get=async(ruta,q={})=>{
+    for(let intento=1;;intento++){
+      const r=await fetch(`https://api.oddspapi.io/v4/${ruta}?${new URLSearchParams({...q,apiKey:KEY})}`);
+      if(ruta!=='account')C.n++;
+      if(r.ok){const d=await r.json();await espera(2500);return d}
+      const e=(await r.json().catch(()=>({}))).error||{};
+      if(e.code!=='RATE_LIMITED'||intento>=3) throw new Error(`${ruta} HTTP ${r.status} ${e.code||''}`);
+      await espera((e.retryMs||1000)*intento+500);
+    }
+  };
+  const cuenta=await get('account');
+  const s=cuenta.subscriptions?.find(x=>x.is_active)||cuenta.subscriptions?.[0];
+  const d=new Date(), dias=Math.max(1,Math.ceil((Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)-ahora)/864e5));
+  const libres=s.request_limit-s.request_count, reserva=Math.max(5,Math.ceil(s.request_limit*.02));
+  const cupo=Math.max(0,Math.floor((libres-reserva)/dias)), quedan=()=>Math.max(0,cupo-C.n);
+  console.log(`Plan: ${s.request_count} de ${s.request_limit} usadas. Cupo de hoy: ${cupo} (gastadas ${C.n}).`);
+  // grupos de máximo 5 ligas; se refresca el que más lo necesite según la cercanía de su próximo partido
+  const grupos={ligas:[17,8,23,35,34],champions:[7]};
+  const horas=g=>Math.min(1e4,...D.partidos.filter(p=>(p.liga==='Champions League')===(g==='champions')).map(p=>(Date.parse(p.fecha)-ahora)/36e5).filter(h=>h>0));
+  const base=cupo?24/cupo:Infinity; // horas entre consultas si se repartieran por igual
+  const pendientes=Object.keys(grupos).map(g=>{const h=horas(g),f=h<6?.5:h<24?1:h<72?2:4;return {g,h,u:(ahora-(C.ultima[g]||0))/36e5/(base*f)}})
+    .filter(x=>x.h<1e4&&x.u>=1).sort((a,b)=>b.u-a.u);
+  let cambios=false;
+  if(!M) console.log('Falta docs/mercados.json: se pedirá una vez');
+  const mercados=M||(quedan()>2?await get('markets',{sportId:10}):null);
+  if(mercados&&!M) fs.writeFileSync('docs/mercados.json',JSON.stringify(mercados));
+  const elegido=pendientes[0];
+  if(elegido&&quedan()>0&&mercados){
+    const total=mercados.find(m=>+m.handicap===2.5&&/over.?under|total/i.test(m.marketName)&&!/corner|card|book|half|team|asian|player/i.test(m.marketName));
+    const dia=n=>new Date(ahora+n*864e5).toISOString().slice(0,10);
+    const guardar=l=>{for(const f of l)FX.lista[f.fixtureId]={h:f.participant1Name,a:f.participant2Name,t:f.startTime,tid:f.tournamentId}};
+    // nombres de partidos: en caché; como mucho una consulta al día (cada 3 en Champions)
+    if(elegido.g==='ligas'&&ahora-FX.t>864e5&&quedan()>1){guardar(await get('fixtures',{sportId:10,from:dia(0),to:dia(9)}));FX.t=ahora}
+    if(elegido.g==='champions'&&ahora-FX.cl>3*864e5&&quedan()>1){guardar(await get('fixtures',{tournamentId:7,from:dia(0),to:dia(40)}));FX.cl=ahora}
+    for(const [id,f] of Object.entries(FX.lista)) if(Date.parse(f.t)<ahora-864e5) delete FX.lista[id];
+    const casas=['bet365'];
+    const wina=leerF('docs/casa.json',null);
+    if(wina&&!C.wina&&cupo>=6&&elegido.g==='ligas') casas.push(wina);
+    const buscar=f=>{const c=D.partidos.filter(p=>Math.abs(Date.parse(p.fecha)-Date.parse(f.t))<72e5)
+      .map(p=>[+parecido(p.local.nombre,f.h)+ +parecido(p.visitante.nombre,f.a),p]).sort((x,y)=>y[0]-x[0]);
+      return c[0]?.[0]&&c[0][0]!==c[1]?.[0]?c[0][1]:null};
+    for(const f of Object.values(FX.lista)){const p=buscar(f);if(p)p.op=true}
+    for(const casa of casas){
+      if(!quedan())break;
+      try{
+        const odds=await get('odds-by-tournaments',{tournamentIds:grupos[elegido.g].join(','),bookmaker:casa});
+        let n=0;
+        for(const o of odds){
+          const f=FX.lista[o.fixtureId], B=o.bookmakerOdds?.[casa];
+          if(!f||!B?.markets||B.suspended||B.bookmakerIsActive===false) continue;
+          const p=buscar(f); if(!p) continue;
+          const {extra,...c}=leer(p,B.markets,mercados,total);
+          if(!c[1]&&!extra.length) continue;
+          if(casa==='bet365'){p.cuotas={...c,bet365:true,hora:new Date().toISOString()};p.extra=extra}
+          else p.winamax={...c,extra};
+          n++;
         }
-        if(casa==='bet365') for(const mk of Object.keys(m)){const i=M.find(x=>String(x.marketId)===mk);if(i&&/corner|card|booking|shot|foul|team|home|away/i.test(i.marketName))recibidos.add(i.marketName)}
-        const {extra,...c}=leer(p,m);
-        asignados.add(f.fixtureId);
-        if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
-        else p.winamax={...c,extra};
-        n++;
-      }
-    }catch(e){console.log(casa,e.message)}
-    console.log('Partidos con cuota de',casa+':',n,Object.fromEntries(Object.keys(TORNEOS).map(l=>[l,D.partidos.filter(p=>p.liga===l&&(casa==='bet365'?p.cuotas?.bet365:p.winamax)).length])));
-  }
-  console.log('Mercados de jugador:',[...deJugador].join(' | ')||'ninguno');
-  fs.writeFileSync('docs/data.json',JSON.stringify(D));
-  console.log('Mercados de faltas que existen:',M.filter(x=>/foul/i.test(x.marketName)).map(x=>x.marketName).slice(0,12).join(' | ')||'ninguno');
-  console.log('Cuotas de faltas por jugador:',D.partidos.reduce((s,p)=>s+(p.jug?.length||0),0));
-  console.log('Mercados de estadísticas que envía Bet365:',[...recibidos].sort().join(' | ')||'ninguno');
-  console.log('Mercados comparados:',[...usados].join(' | '));
-}catch(e){console.log('Bet365:',e.message)}
+        cambios=true; console.log('Partidos con cuota de',casa+':',n);
+        if(casa==='bet365')C.ultima[elegido.g]=ahora; else C.wina=true;
+      }catch(e){console.log(casa,e.message)}
+    }
+  } else console.log('No toca consultar cuotas todavía');
+  // solo Bet365 en la columna principal: se quitan las de la fuente secundaria
+  for(const p of D.partidos) if(p.cuotas&&!p.cuotas.bet365){delete p.cuotas;cambios=true}
+  if(cambios) fs.writeFileSync('docs/data.json',JSON.stringify(D));
+  fs.writeFileSync('docs/consumo.json',JSON.stringify(C)); fs.writeFileSync('docs/fx.json',JSON.stringify(FX));
+  if(cambios&&process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,'cambios=si\n');
+}catch(e){console.log('OddsPapi:',e.message)}
 
 // Predicción combinada: mitad modelo propio, mitad mercado (cuotas sin el margen de la casa)
 {
@@ -143,7 +148,7 @@ else try{
   for(const p of D.partidos){
     const c=p.cuotas; if(!p.p||!(c?.[1]>1&&c.X>1&&c[2]>1)) continue;
     const inv=[1/c[1],1/c.X,1/c[2]], s=inv[0]+inv[1]+inv[2];
-    p.puro={p:p.p,o25:p.o25};
+    if(p.puro){p.p=p.puro.p;p.o25=p.puro.o25} p.puro={p:p.p,o25:p.o25};
     p.p=p.p.map((v,i)=>Math.round((v+100*inv[i]/s)/2));
     if(c.mas>1&&c.menos>1) p.o25=Math.round((p.o25+100*(1/c.mas)/(1/c.mas+1/c.menos))/2);
     if(H[p.id]) H[p.id].mez=p.p;

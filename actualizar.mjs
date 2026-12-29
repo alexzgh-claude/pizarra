@@ -158,7 +158,7 @@ for(const [code,liga] of Object.entries(LIGAS)){
   }
   for(const m of matches){
     const t=Date.parse(m.utcDate);
-    if(!['SCHEDULED','TIMED'].includes(m.status)||t<ahora||t>ahora+(code==='CL'?40:7)*864e5) continue;
+    if(!['SCHEDULED','TIMED'].includes(m.status)||t<ahora||t>ahora+(code==='CL'?40:21)*864e5) continue;
     const h=team(m.homeTeam.id),a=team(m.awayTeam.id);
     const pred=predecir(fin,m.homeTeam.id,m.awayTeam.id,t,CFG);
     const ficha=(q,info)=>({...info,nombre:q.shortName||q.name,elo:Math.round(info.elo),est:EST[q.id]||GLOBAL[q.id]||null,escudo:q.crest||null});
