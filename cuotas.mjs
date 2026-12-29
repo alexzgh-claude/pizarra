@@ -187,13 +187,25 @@ try{
           if(!lado&&c) cuota=k==='gf'&&lin===2.5?c[tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota;
           // sin cuota solo valen líneas exigentes (55-75 %); con cuota, desde 55 %
           if(pr<.55||pr>(cuota?.9:.75)) continue;
-          ops.push({k,lado,tipo,lin,pr:Math.round(pr*100),cuota:cuota||undefined,nota:cuota?pr*cuota:0,
+          // frecuencia en los últimos 10 de cada equipo implicado
+          const frec=(est,total)=>{const v=(est.hist||[]).slice(-10).map(h=>total?(h[k]==null||h[k+'C']==null?null:h[k]+h[k+'C']):h[k]).filter(x=>x!=null);return v.length>=5?v.filter(x=>tipo==='over'?x>lin:x<lin).length/v.length:null};
+          const fr=(lado==='l'?[frec(a)]:lado==='v'?[frec(b)]:[frec(a,1),frec(b,1)]).filter(x=>x!=null);
+          const media=fr.length?fr.reduce((s,x)=>s+x,0)/fr.length:null;
+          if(media!=null&&media<.6) continue;
+          const nota=media==null?pr:(pr+media)/2;
+          ops.push({k,lado,tipo,lin,pr:Math.round(pr*100),cuota:cuota||undefined,nota,valor:cuota?nota*cuota-1:null,
+            fr:media==null?undefined:Math.round(media*100),
             txt:`${quien?quien+': ':''}${tipo==='over'?'más':'menos'} de ${lin} ${COL[k][2]}`});
         }
     }
-    // primero las que tienen cuota, por probabilidad x cuota; luego por probabilidad. Sin repetir estadística y equipo
-    const vistos=new Set();
-    p.top5=ops.sort((x,y)=>y.nota-x.nota||y.pr-x.pr).filter(x=>{const id=x.k+x.lado;return !vistos.has(id)&&vistos.add(id)}).slice(0,5).map(({nota,...x})=>x);
+    // una por estadística. La de un equipo solo gana a la del partido si es claramente mejor (5 puntos),
+    // salvo que la del partido tenga cuota con valor positivo
+    const orden=(x,y)=>(y.valor>0)-(x.valor>0)||y.nota-x.nota;
+    p.top5=Object.keys(COL).map(k=>{
+      const total=ops.filter(x=>x.k===k&&!x.lado).sort(orden)[0], equipo=ops.filter(x=>x.k===k&&x.lado).sort(orden)[0];
+      if(!equipo) return total;
+      return !total||(!(total.valor>0)&&equipo.nota>=total.nota+.05)?equipo:total;
+    }).filter(Boolean).sort(orden).slice(0,5).map(({nota,valor,...x})=>x);
     if(Date.parse(p.fecha)>Date.now()&&p.top5.length) H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap:p.top5.map(x=>({...x}))};
   }
   console.log('Apuestas de interés con cuota de Bet365:',D.partidos.reduce((n,p)=>n+(p.top5?.filter(x=>x.cuota).length||0),0));
@@ -218,3 +230,43 @@ try{
   }
   fs.writeFileSync(F,JSON.stringify(H));
 }catch(e){console.log('Historial de interés:',e.message)}
+
+// TOP 1 de Bet365: se elige y guarda antes del partido, y se comprueba después (bank aparte)
+try{
+  const leer=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
+  const D=leer('docs/data.json'), H=leer('docs/top1.json',{}), M=leer('docs/historial.json',{});
+  const masDe=(L,lin)=>{let t=Math.exp(-L),x=t;for(let i=1;i<=Math.floor(lin);i++){t*=L/i;x+=t}return 1-x};
+  const NOM={gf:'goles',corners:'córners',amarillas:'tarjetas',tiros:'remates'};
+  for(const p of D.partidos){
+    const c=p.cuotas; if(!c?.bet365||!p.p) continue;
+    const a=p.local.est,b=p.visitante.est;
+    const o=[['1','Gana '+p.local.nombre,p.p[0],c[1]],['X','Empate',p.p[1],c.X],['2','Gana '+p.visitante.nombre,p.p[2],c[2]],
+      ['gf','Más de 2.5 goles',p.o25,c.mas,'over',2.5],['gf','Menos de 2.5 goles',100-p.o25,c.menos,'under',2.5]].map(([k,t,pr,q,tipo,lin])=>({k,t,pr,q,tipo,lin}));
+    for(const x of p.extra||[]){
+      if(x.g==='btts'){if(x.tipo==='yes')o.push({k:'btts',t:'Ambos marcan',pr:p.btts,q:x.cuota});continue}
+      if(x.linea%1!==.5||(x.g==='gf'&&x.linea===2.5)||(x.tipo!=='over'&&x.tipo!=='under')||!NOM[x.g]) continue;
+      let L=p.xg[0]+p.xg[1];
+      if(x.g!=='gf'){if(!a?.[x.g]||!b?.[x.g])continue;L=(a[x.g][0]+a[x.g][1]+b[x.g][0]+b[x.g][1])/2}
+      o.push({k:x.g,tipo:x.tipo,lin:x.linea,q:x.cuota,pr:Math.round(100*(x.tipo==='over'?masDe(L,x.linea):1-masDe(L,x.linea))),t:`${x.tipo==='over'?'Más':'Menos'} de ${x.linea} ${NOM[x.g]}`});
+    }
+    const m=o.map(x=>({...x,v:x.pr/100*x.q-1})).filter(x=>x.q&&x.q<=5&&x.pr>=35&&x.v>0).sort((x,y)=>(x.v>.25)-(y.v>.25)||y.v-x.v)[0];
+    if(Date.parse(p.fecha)<Date.now()) continue;
+    p.top1=m||null;
+    if(m) H[p.id]={liga:p.liga,fecha:p.fecha,l:a?.nom,v:b?.nom,partido:`${p.local.nombre} - ${p.visitante.nombre}`,k:m.k,tipo:m.tipo,lin:m.lin,t:m.t,cuota:m.q};
+  }
+  const CSV={'Premier League':'E0','LaLiga':'SP1','Serie A':'I1','Bundesliga':'D1','Ligue 1':'F1'}, COL={corners:['HC','AC'],amarillas:['HY','AY'],tiros:['HS','AS']};
+  const hoy=new Date(), y=(hoy.getUTCMonth()>=6?hoy.getUTCFullYear():hoy.getUTCFullYear()-1)%100, tablas={};
+  for(const [id,x] of Object.entries(H)){
+    if(x.ok!=null||Date.parse(x.fecha)>Date.now()) continue;
+    let gl,gv,f;
+    if(COL[x.k]){
+      if(!CSV[x.liga]) continue;
+      tablas[x.liga]??=await fetch(`https://www.football-data.co.uk/mmz4281/${y}${y+1}/${CSV[x.liga]}.csv`).then(r=>r.ok?r.text():'').then(t=>{const [c,...l]=t.replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(z=>z.split(','));return l.map(z=>Object.fromEntries(c.map((k,i)=>[k,z[i]])))});
+      f=tablas[x.liga].find(f=>f.HomeTeam===x.l&&f.AwayTeam===x.v&&f.Date===x.fecha.slice(0,10).split('-').reverse().join('/'));
+      const [h,v]=COL[x.k]; if(!f?.[h]||!f[v]) continue; gl=+f[h];gv=+f[v];
+    } else { if(!M[id]?.marcador) continue; [gl,gv]=M[id].marcador.split('-').map(Number); }
+    const total=gl+gv;
+    x.ok=x.k==='1'?gl>gv:x.k==='X'?gl===gv:x.k==='2'?gl<gv:x.k==='btts'?gl>0&&gv>0:x.tipo==='over'?total>x.lin:total<x.lin;
+  }
+  fs.writeFileSync('docs/top1.json',JSON.stringify(H)); fs.writeFileSync('docs/data.json',JSON.stringify(D));
+}catch(e){console.log('Top 1:',e.message)}

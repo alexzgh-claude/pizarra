@@ -95,12 +95,34 @@ async function estadisticas(code){
     const e={j:jug.length,nom,...media(jug),u10:media(jug.slice(-10))};
     // partido a partido (últimos 20) para el gráfico
     e.hist=jug.slice(-20).map(f=>{const l=f.HomeTeam===nom,h={f:f.Date.slice(0,5),r:l?f.AwayTeam:f.HomeTeam,c:l?1:0};
-      for(const [k,[x,y]] of Object.entries(col)) h[k]=f[x]!==''&&f[x]!=null?+f[l?x:y]:null; return h});
+      for(const [k,[x,y]] of Object.entries(col)) {h[k]=f[x]!==''&&f[x]!=null?+f[l?x:y]:null;h[k+'C']=f[x]!==''&&f[x]!=null?+f[l?y:x]:null} return h});
     out[id]=e;
   }
   return out;
 }
 
+// Otras ligas europeas (football-data.co.uk) para los equipos de Champions de fuera de las cinco grandes
+const ALIAS={'Sporting CP':'Sp Lisbon','PSV':'PSV Eindhoven','Union SG':'St. Gilloise','Olympiacos':'Olympiakos'};
+let otras=null;
+async function deOtraLiga(nombre){
+  if(!otras){
+    otras=[];const y=(new Date().getUTCMonth()>=6?new Date().getUTCFullYear():new Date().getUTCFullYear()-1)%100;
+    for(const c of ['N1','B1','P1','T1','G1','SC0']) try{
+      const r=await fetch(`https://www.football-data.co.uk/mmz4281/${y}${y+1}/${c}.csv`);if(!r.ok)continue;
+      const [cab,...l]=(await r.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(x=>x.split(','));
+      otras.push(...l.map(x=>Object.fromEntries(cab.map((k,i)=>[k,x[i]]))).filter(f=>f.HomeTeam&&f.FTHG));
+    }catch(e){console.log('Otras ligas',c,e.message)}
+  }
+  const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','sporting','united','city'].includes(w));
+  const buscado=pal(nombre);
+  const cand=[...new Set(otras.map(f=>f.HomeTeam))].map(n=>[n===ALIAS[nombre]||n===nombre?9:pal(n).filter(a=>buscado.some(b=>a.startsWith(b.slice(0,5))||b.startsWith(a.slice(0,5)))).length,n]).sort((a,b)=>b[0]-a[0]);
+  if(!cand[0]?.[0]||cand[0][0]===cand[1]?.[0]) return null;
+  const nom=cand[0][1], jug=otras.filter(f=>f.HomeTeam===nom||f.AwayTeam===nom);
+  const COL={gf:['FTHG','FTAG'],tiros:['HS','AS'],puerta:['HST','AST'],corners:['HC','AC'],faltas:['HF','AF'],amarillas:['HY','AY'],rojas:['HR','AR']};
+  const media=lista=>Object.fromEntries(Object.entries(COL).map(([k,[h,a]])=>{let x=0,z=0,n=0;for(const f of lista){const l=f.HomeTeam===nom;if(f[h]&&f[a]){x+=+f[l?h:a];z+=+f[l?a:h];n++}}return [k,n?[+(x/n).toFixed(2),+(z/n).toFixed(2)]:null]}));
+  const hist=jug.slice(-20).map(f=>{const l=f.HomeTeam===nom,o={f:f.Date.slice(0,5),r:l?f.AwayTeam:f.HomeTeam,c:l?1:0};for(const [k,[h,a]] of Object.entries(COL)){o[k]=f[h]?+f[l?h:a]:null;o[k+'C']=f[h]?+f[l?a:h]:null}return o});
+  return {j:jug.length,nom,...media(jug),u10:media(jug.slice(-10)),hist};
+}
 for(const [code,liga] of Object.entries(LIGAS)){
   const matches=DATOS[code];
   let EST={};
@@ -111,7 +133,7 @@ for(const [code,liga] of Object.entries(LIGAS)){
   for(const [id,e] of Object.entries(EST)) equipos.push({liga,nombre:nombres[id],escudo:escudos[id],...e});
   // Champions: datos de liga si el equipo juega en las cinco grandes; si no, solo goles en Champions
   if(code==='CL') for(const id of Object.keys(nombres)){
-    let g=GLOBAL[id];
+    let g=GLOBAL[id]||await deOtraLiga(nombres[id]);
     if(!g){
       const L=matches.filter(m=>m.status==='FINISHED'&&(m.homeTeam.id==id||m.awayTeam.id==id));
       const media=k=>+(L.reduce((s,m)=>s+((m.homeTeam.id==id)===(k===0)?m.score.fullTime.home:m.score.fullTime.away),0)/(L.length||1)).toFixed(2);
@@ -175,6 +197,9 @@ for(const [code,liga] of Object.entries(LIGAS)){
     p.h2h=filas.filter(x=>(x.l===a&&x.v===b)||(x.l===b&&x.v===a)).slice(0,8);
     for(const [q,n] of [[p.local,a],[p.visitante,b]]) q.ultimos=filas.filter(x=>x.l===n||x.v===n).slice(0,10);
   }
+}
+for(const p of partidos.filter(p=>p.liga==='Champions League')) for(const q of [p.local,p.visitante]) if(!q.est){
+  const e=equipos.find(e=>e.liga===p.liga&&e.nombre===q.nombre); if(e?.tiros) q.est=e;
 }
 partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 // conservar las últimas cuotas de Bet365 y Winamax: si OddsPapi falla, no desaparecen
