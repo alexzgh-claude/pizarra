@@ -97,8 +97,9 @@ function mejor(p,c,lista){
   return o&&o.v>0?o:null;
 }
 function top1(p,casa){
+  if(casa==='Bet365'&&p.top1){const x=p.top1;return `<div class="card top"><h2>★ TOP 1 · BET365</h2><div class="row"><div class="t">${x.t}</div><div class="hot">${x.q.toFixed(2)}</div></div><small>Modelo ${x.pr} % · valor estimado +${Math.round(x.v*100)} %${x.v>.25?' · tan alto que probablemente falle el modelo':''}</small></div>`}
   const c=(casa==='Winamax'?p.winamax:p.cuotas)||{}, o=mejor(p,c,casa==='Winamax'?c.extra:p.extra);
-  if(!o)return '<div class="card top"><h2>★ TOP 1 · ${casa.toUpperCase()}</h2><div class="t">Sin apuesta con valor</div><small>No hay cuotas o ninguna compensa según el modelo.</small></div>';
+  if(!o)return `<div class="card top"><h2>★ TOP 1 · ${casa.toUpperCase()}</h2><div class="t">Sin apuesta con valor</div><small>No hay cuotas o ninguna compensa según el modelo.</small></div>`;
   return `<div class="card top"><h2>★ TOP 1 · ${casa==='Winamax'?'WINAMAX':c.bet365?'BET365':'CUOTA DE FUENTE SECUNDARIA'}</h2><div class="row"><div class="t">${o.t}</div><div class="hot">${o.q.toFixed(2)}</div></div><small>Modelo ${o.pr} % · valor estimado +${Math.round(o.v*100)} %${o.v>.25?' · tan alto que probablemente falle el modelo':''}</small></div>`;
 }
 // football-data.co.uk frente a ESPN (temporada completa). ⚠️ = difieren más de un 15 %
@@ -244,7 +245,7 @@ function ficha(p){
 ${p.local.fiable===false||p.visitante.fiable===false?'<div class="card"><b>⚠️ Los datos de este partido no cuadran entre fuentes. No te fíes del análisis.</b></div>':''}
 <div class="grid">${top1(p,'Bet365')}${p.winamax?top1(p,'Winamax'):''}</div>
 ${comparar(p)}
-<h2>TOP 5 APUESTAS DE INTERÉS</h2><div class="tiles">${(p.top5||[]).map((x,i)=>caja('#'+(i+1)+' · probabilidad '+x.pr+' %',x.txt,x.cuota?'Bet365 '+x.cuota.toFixed(2)+' · cuota mínima '+(100/x.pr).toFixed(2):'Sin cuota de Bet365 · interesa desde '+(100/x.pr).toFixed(2))).join('')||caja('Sin datos','-')}</div>
+<h2>TOP 5 APUESTAS DE INTERÉS</h2><div class="tiles">${(p.top5||[]).map((x,i)=>caja('#'+(i+1)+' · modelo '+x.pr+' %'+(x.fr!=null?' · frecuencia '+x.fr+' %':''),x.txt,x.cuota?'Bet365 '+x.cuota.toFixed(2)+' · cuota mínima '+(100/x.pr).toFixed(2):'Sin cuota de Bet365 · interesa desde '+(100/x.pr).toFixed(2))).join('')||caja('Sin datos','-')}</div>
 <h2>APUESTAS DE INTERÉS DE JUGADORES</h2><div class="tiles">${interesJugadores(p)}</div>
 <div class="grid"><div class="card"><h2>${p.puro?'MODELO + MERCADO':'MODELO'}</h2>${[['Más de 1,5',p.o15],['Más de 2,5',p.o25],['Más de 3,5',p.o35],['Ambos marcan',p.btts]].map(([t,v])=>`<div class="row"><small>${t}</small>${pinto(v,v/100,v+' %')}</div>`).join('')}<div class="row"><small>Marcadores</small><b>${p.marcadores.join(' · ')}</b></div>${cmp('Goles esperados',...p.xg)}${cmp('Elo',A.elo,B.elo)}<div class="row"><span>${A.forma.map(chip).join('')||'-'}</span><small>Forma</small><span>${B.forma.map(chip).join('')||'-'}</span></div></div>
 ${contraste(p)}<div class="card"><h2>PROMEDIOS A FAVOR</h2>${stats(0)}</div><div class="card"><h2>PROMEDIOS EN CONTRA</h2>${stats(1)}</div></div>`;
@@ -306,6 +307,14 @@ async function directo(){
   consultando=false;resumenHist();if(vista==='h')pinta();
 }
 setInterval(()=>{if(D&&vista==='h')directo()},60000);
+// Bank aparte del TOP 1
+let T1={};
+fetch('top1.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{T1=x;resumenHist()}).catch(()=>{});
+function bankTop1(ini){
+  const r=Object.values(T1).filter(x=>x.ok!=null),neto=r.reduce((s,x)=>s+(x.ok?x.cuota-1:-1),0),c=neto>=0?'var(--g)':'#ff6b7a';
+  const pend=Object.keys(T1).length-r.length;
+  return `<div style="margin-top:14px"><b>★ Top 1 (bank aparte): ${r.filter(x=>x.ok).length} acertados de ${r.length}</b><div class="franja" style="margin:8px 0"><div><small>Bank inicial</small><b>${ini} u</b></div><div><small>Bank actual</small><b style="color:${c}">${(ini+neto).toFixed(2)} u</b></div><div><small>Unidades</small><b style="color:${c}">${neto>=0?'+':''}${neto.toFixed(2)}</b></div><div><small>Pendientes</small><b>${pend}</b></div></div></div>`;
+}
 // Recuadro superior: apuestas de interés terminadas, 1 € en cada una
 function resumenHist(){
   const r=[];
@@ -314,10 +323,15 @@ function resumenHist(){
     const v=vivo[id];if(v?.estado!=='post')continue;
     const total=(s.lado?v[s.lado]:v)?.[s.k];if(total!=null)r.push({...s,ok:s.tipo==='over'?total>s.lin:total<s.lin});
   }
-  const caja=$('hist');if(!r.length){caja.textContent='Historial de apuestas de interés: todavía sin resultados.';return}
+  const caja=$('hist');if(!r.length){let n=100;try{n=+localStorage.getItem('bank')||100}catch(e){}caja.innerHTML='Apuestas de interés: todavía sin resultados.'+bankTop1(n);return}
   const ok=r.filter(s=>s.ok),con=r.filter(s=>s.cuota),ganadas=con.filter(s=>s.ok);
   const cobrado=ganadas.reduce((t,s)=>t+s.cuota,0),neto=cobrado-con.length,sin=r.length-con.length;
-  caja.innerHTML=`<b>${ok.length} acertadas de ${r.length} (${Math.round(ok.length/r.length*100)} %)</b><br>`+(con.length?`1 € por apuesta en las ${con.length} con cuota: apostado ${con.length.toFixed(2)} €, cobrado ${cobrado.toFixed(2)} €, <b style="color:${neto>=0?'var(--g)':'#ff6b7a'}">beneficio ${neto>=0?'+':''}${neto.toFixed(2)} €</b>.`:'Ninguna tiene cuota guardada, así que no se puede calcular el dinero.')+(sin&&con.length?` <small>${sin} sin cuota no cuentan para el dinero.</small>`:'');
+  let ini=100;try{ini=+localStorage.getItem('bank')||100}catch(e){}
+  const signo=(neto>=0?'+':'')+neto.toFixed(2),color=neto>=0?'var(--g)':'#ff6b7a';
+  caja.innerHTML=`<b>Apuestas de interés: ${ok.length} acertadas de ${r.length} (${Math.round(ok.length/r.length*100)} %)</b>
+<div class="franja" style="margin:10px 0"><div><small>Bank inicial</small><b>${ini} u</b></div><div><small>Bank actual</small><b style="color:${color}">${(ini+neto).toFixed(2)} u</b></div><div><small>Unidades ganadas</small><b style="color:${color}">${signo}</b></div><div><small>Rentabilidad por apuesta</small><b>${con.length?(neto/con.length*100).toFixed(1)+' %':'-'}</b></div></div>
+<small>1 unidad por apuesta. Cuentan ${con.length} con cuota; ${sin} sin cuota quedan fuera del bank.</small> <button id="cambiar" style="padding:4px 12px">Cambiar bank inicial</button>`+bankTop1(ini);
+  const b=$('cambiar');if(b)b.onclick=()=>{b.outerHTML=`<input id="nuevo" type="number" min="1" value="${ini}" style="width:110px;padding:4px 10px">`;const i=$('nuevo');i.onchange=()=>{try{localStorage.setItem('bank',+i.value||100)}catch(e){}resumenHist()}};
 }
 function historial(l,q){
   const filas=Object.entries(I).filter(([,x])=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).map(([id,x])=>{
