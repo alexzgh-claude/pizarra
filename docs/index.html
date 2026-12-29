@@ -310,10 +310,9 @@ setInterval(()=>{if(D&&vista==='h')directo()},60000);
 // Bank aparte del TOP 1
 let T1={};
 fetch('top1.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(x=>{T1=x;resumenHist()}).catch(()=>{});
-function bankTop1(ini){
-  const r=Object.values(T1).filter(x=>x.ok!=null),neto=r.reduce((s,x)=>s+(x.ok?x.cuota-1:-1),0),c=neto>=0?'var(--g)':'#ff6b7a';
-  const pend=Object.keys(T1).length-r.length;
-  return `<div style="margin-top:14px"><b>★ Top 1 (bank aparte): ${r.filter(x=>x.ok).length} acertados de ${r.length}</b><div class="franja" style="margin:8px 0"><div><small>Bank inicial</small><b>${ini} u</b></div><div><small>Bank actual</small><b style="color:${c}">${(ini+neto).toFixed(2)} u</b></div><div><small>Unidades</small><b style="color:${c}">${neto>=0?'+':''}${neto.toFixed(2)}</b></div><div><small>Pendientes</small><b>${pend}</b></div></div></div>`;
+function bankTop1(dinero){
+  const r=Object.values(T1).filter(x=>x.ok!=null),pend=Object.keys(T1).length-r.length;
+  return `<div style="margin-top:12px"><b>★ Top 1: ${r.filter(x=>x.ok).length} acertados de ${r.length}</b>${pend?` <small>· ${pend} pendientes</small>`:''}<br>${r.length?dinero(r):''}</div>`;
 }
 // Recuadro superior: apuestas de interés terminadas, 1 € en cada una
 function resumenHist(){
@@ -323,15 +322,14 @@ function resumenHist(){
     const v=vivo[id];if(v?.estado!=='post')continue;
     const total=(s.lado?v[s.lado]:v)?.[s.k];if(total!=null)r.push({...s,ok:s.tipo==='over'?total>s.lin:total<s.lin});
   }
-  const caja=$('hist');if(!r.length){let n=100;try{n=+localStorage.getItem('bank')||100}catch(e){}caja.innerHTML='Apuestas de interés: todavía sin resultados.'+bankTop1(n);return}
+  const caja=$('hist');
+  const dinero=l=>{const g=l.filter(x=>x.ok),cobrado=g.reduce((t,x)=>t+x.cuota,0),neto=cobrado-l.length;
+    return `1 € por apuesta en las ${l.length} con cuota: apostado ${l.length.toFixed(2)} €, cobrado ${cobrado.toFixed(2)} €, <b style="color:${neto>=0?'var(--g)':'#ff6b7a'}">beneficio neto ${neto>=0?'+':''}${neto.toFixed(2)} €</b>.`};if(!r.length){caja.innerHTML='Apuestas de interés: todavía sin resultados.'+bankTop1(dinero);return}
   const ok=r.filter(s=>s.ok),con=r.filter(s=>s.cuota),ganadas=con.filter(s=>s.ok);
   const cobrado=ganadas.reduce((t,s)=>t+s.cuota,0),neto=cobrado-con.length,sin=r.length-con.length;
   let ini=100;try{ini=+localStorage.getItem('bank')||100}catch(e){}
   const signo=(neto>=0?'+':'')+neto.toFixed(2),color=neto>=0?'var(--g)':'#ff6b7a';
-  caja.innerHTML=`<b>Apuestas de interés: ${ok.length} acertadas de ${r.length} (${Math.round(ok.length/r.length*100)} %)</b>
-<div class="franja" style="margin:10px 0"><div><small>Bank inicial</small><b>${ini} u</b></div><div><small>Bank actual</small><b style="color:${color}">${(ini+neto).toFixed(2)} u</b></div><div><small>Unidades ganadas</small><b style="color:${color}">${signo}</b></div><div><small>Rentabilidad por apuesta</small><b>${con.length?(neto/con.length*100).toFixed(1)+' %':'-'}</b></div></div>
-<small>1 unidad por apuesta. Cuentan ${con.length} con cuota; ${sin} sin cuota quedan fuera del bank.</small> <button id="cambiar" style="padding:4px 12px">Cambiar bank inicial</button>`+bankTop1(ini);
-  const b=$('cambiar');if(b)b.onclick=()=>{b.outerHTML=`<input id="nuevo" type="number" min="1" value="${ini}" style="width:110px;padding:4px 10px">`;const i=$('nuevo');i.onchange=()=>{try{localStorage.setItem('bank',+i.value||100)}catch(e){}resumenHist()}};
+  caja.innerHTML=`<b>Apuestas de interés: ${ok.length} acertadas de ${r.length} (${Math.round(ok.length/r.length*100)} %)</b><br>`+(con.length?dinero(con):'Ninguna tiene cuota guardada, así que no se puede calcular el dinero.')+(sin&&con.length?` <small>${sin} sin cuota no cuentan para el dinero.</small>`:'')+bankTop1(dinero);
 }
 function historial(l,q){
   const filas=Object.entries(I).filter(([,x])=>(!l||x.liga===l)&&x.partido.toLowerCase().includes(q)).map(([id,x])=>{
@@ -439,6 +437,7 @@ function pinta(){
   if(clave!==antes){antes=clave;caja.classList?.remove('entra');void caja.offsetWidth;caja.classList?.add('entra');clearTimeout(finAnim);finAnim=setTimeout(()=>caja.classList?.remove('entra'),1200)}
   const l=$('l').value,q=$('q').value.toLowerCase(),d=$('d').value;
   if(vista==='j'||sel)cargarJugadores();
+  $('hist').hidden=vista!=='p'||!!det;
   if(det){$('v').innerHTML=detalle();enlazar();return}
   $('d').hidden=vista!=='p';
   if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();
