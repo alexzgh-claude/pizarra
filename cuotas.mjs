@@ -85,6 +85,7 @@ else try{
   const deJugador=new Set();
   // la Champions se juega a más de 8 días vista: sus partidos se piden aparte
   try{fx.push(...await get('fixtures',{tournamentId:7,from:dia(0),to:dia(40)}))}catch(e){console.log('Champions:',e.message)}
+  const recibidos=new Set();
   for(const casa of ['bet365',wina].filter(Boolean)){
     let n=0; const asignados=new Set();
     try{
@@ -116,6 +117,7 @@ else try{
             }
           }
         }
+        if(casa==='bet365') for(const mk of Object.keys(m)){const i=M.find(x=>String(x.marketId)===mk);if(i&&/corner|card|booking|shot|foul|team|home|away/i.test(i.marketName))recibidos.add(i.marketName)}
         const {extra,...c}=leer(p,m);
         asignados.add(f.fixtureId);
         if(casa==='bet365'){p.cuotas={...c,bet365:true};p.extra=extra}
@@ -129,6 +131,7 @@ else try{
   fs.writeFileSync('docs/data.json',JSON.stringify(D));
   console.log('Mercados de faltas que existen:',M.filter(x=>/foul/i.test(x.marketName)).map(x=>x.marketName).slice(0,12).join(' | ')||'ninguno');
   console.log('Cuotas de faltas por jugador:',D.partidos.reduce((s,p)=>s+(p.jug?.length||0),0));
+  console.log('Mercados de estadísticas que envía Bet365:',[...recibidos].sort().join(' | ')||'ninguno');
   console.log('Mercados comparados:',[...usados].join(' | '));
 }catch(e){console.log('Bet365:',e.message)}
 
@@ -186,7 +189,7 @@ try{
           let cuota=null;
           if(!lado&&c) cuota=k==='gf'&&lin===2.5?c[tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota;
           // sin cuota solo valen líneas exigentes (55-75 %); con cuota, desde 55 %
-          if(pr<.55||pr>(cuota?.9:.75)) continue;
+          if(!cuota||pr<.55||pr>.9) continue;
           // frecuencia en los últimos 10 de cada equipo implicado
           const frec=(est,total)=>{const v=(est.hist||[]).slice(-10).map(h=>total?(h[k]==null||h[k+'C']==null?null:h[k]+h[k+'C']):h[k]).filter(x=>x!=null);return v.length>=5?v.filter(x=>tipo==='over'?x>lin:x<lin).length/v.length:null};
           const fr=(lado==='l'?[frec(a)]:lado==='v'?[frec(b)]:[frec(a,1),frec(b,1)]).filter(x=>x!=null);
@@ -198,14 +201,14 @@ try{
             txt:`${quien?quien+': ':''}${tipo==='over'?'más':'menos'} de ${lin} ${COL[k][2]}`});
         }
     }
-    // una por estadística. La de un equipo solo gana a la del partido si es claramente mejor (5 puntos),
-    // salvo que la del partido tenga cuota con valor positivo
-    const orden=(x,y)=>(y.valor>0)-(x.valor>0)||y.nota-x.nota;
-    p.top5=Object.keys(COL).map(k=>{
-      const total=ops.filter(x=>x.k===k&&!x.lado).sort(orden)[0], equipo=ops.filter(x=>x.k===k&&x.lado).sort(orden)[0];
-      if(!equipo) return total;
-      return !total||(!(total.valor>0)&&equipo.nota>=total.nota+.05)?equipo:total;
-    }).filter(Boolean).sort(orden).slice(0,5).map(({nota,valor,...x})=>x);
+    // hasta 5: primero una por estadística y equipo; si faltan, una segunda línea de la misma
+    ops.sort((x,y)=>(y.valor>0)-(x.valor>0)||y.nota-x.nota);
+    const veces={}, elegidas=[];
+    for(const max of [1,2]) for(const x of ops){
+      const id=x.k+x.lado;
+      if(elegidas.length<5&&!elegidas.includes(x)&&(veces[id]||0)<max){elegidas.push(x);veces[id]=(veces[id]||0)+1}
+    }
+    p.top5=elegidas.map(({nota,valor,...x})=>x);
     if(Date.parse(p.fecha)>Date.now()&&p.top5.length) H[p.id]={liga:p.liga,fecha:p.fecha,partido:`${p.local.nombre} - ${p.visitante.nombre}`,l:a.nom,v:b.nom,ap:p.top5.map(x=>({...x}))};
   }
   console.log('Apuestas de interés con cuota de Bet365:',D.partidos.reduce((n,p)=>n+(p.top5?.filter(x=>x.cuota).length||0),0));
