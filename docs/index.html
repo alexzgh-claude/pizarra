@@ -43,7 +43,7 @@ h2{font-size:19px;font-weight:800;margin:34px 0 14px}small{color:var(--m)}
 .partido:hover{border-color:var(--a);transform:translateY(-3px)}
 .cm{width:84px;padding:4px 8px;text-align:center;font-weight:800;border-radius:10px;display:block;margin:4px auto 0}
 </style>
-<aside><div class="marca">Pizarra</div><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="j">Jugadores</button><button data-v="s">Stakazos</button><button data-v="h">Historial</button></aside>
+<aside><div class="marca">Pizarra</div><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="j">Jugadores</button><button data-v="o">Valor</button><button data-v="s">Stakazos</button><button data-v="h">Historial</button></aside>
 <main><div class="f"><input id="q" placeholder="Buscar equipo o jugador"><select id="l" aria-label="Liga"><option value="">Todas las ligas</option></select><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
 <div class="info"><div id="hist">Historial de apuestas de interés: cargando…</div><span id="u">Cargando…</span></div>
 <div id="v"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div><p style="margin-top:40px"><small>+18. Información estadística, sin garantías de acierto. Apostar puede causar adicción: juega con responsabilidad.</small></p></main>
@@ -313,12 +313,10 @@ setInterval(()=>{if(D&&vista==='h')directo()},60000);
 let manual={};try{manual=JSON.parse(localStorage.getItem('cuotas'))||{}}catch(e){}
 const claveC=(id,s)=>[id,s.k,s.lado||'',s.tipo,s.lin].join('|');
 const cuotaDe=(id,s)=>manual[claveC(id,s)]??s.cuota;
-const campo=(id,s)=>`<input class="cm" type="number" step="0.01" min="1" data-mc="${claveC(id,s)}" value="${cuotaDe(id,s)??''}" placeholder="cuota" aria-label="Cuota de ${s.txt}">`;
+const campo=(id,s)=>`<input class="cm" ${globalThis.esAdmin?'':'disabled'} type="number" step="0.01" min="1" data-mc="${claveC(id,s)}" value="${cuotaDe(id,s)??''}" placeholder="cuota" aria-label="Cuota de ${s.txt}">`;
 document.addEventListener?.('change',e=>{
   const k=e.target.dataset?.mc;if(!k)return;
-  const v=+e.target.value;if(v>1)manual[k]=v;else delete manual[k];
-  try{localStorage.setItem('cuotas',JSON.stringify(manual))}catch(x){}
-  resumenHist();
+  window.guardarCuota?.(k,+e.target.value);
 });
 // Bank aparte del TOP 1
 let T1={};
@@ -445,6 +443,27 @@ function abrir(){
   });
 }
 let antes='',finAnim;
+// Sección Valor: mejor cuota, EV y métricas de lo ya registrado
+let V=[],SN={},RS={};const fv={m:'',c:'',p:0,e:0,o:'prudente'};
+const json=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
+Promise.all([json('valor.json'),json('snapshots.json'),json('resultados.json')]).then(([a,b,c])=>{V=a||[];SN=b||{};RS=c||{};if(D&&vista==='o')pinta()});
+const limpio=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function metricas(){
+  const L=Object.entries(RS).map(([id,r])=>({...SN[id],ok:+r.ok})).filter(x=>x.C);
+  if(!L.length)return '<p>Todavía no hay predicciones registradas y terminadas.</p>';
+  const fila=(t,l)=>{const m=f=>l.reduce((s,x)=>s+f(x),0)/l.length;return `<tr><td>${limpio(t)}</td><td>${l.length}</td><td>${(m(x=>x.ok)*100).toFixed(1)} %</td><td>${(m(x=>x.P)*100).toFixed(1)} %</td><td>${m(x=>x.C).toFixed(2)}</td><td>${(m(x=>x.ok?x.C-1:-1)*100).toFixed(1)} %</td><td>${m(x=>(x.P-x.ok)**2).toFixed(3)}</td><td>${m(x=>-Math.log(x.ok?x.P:1-x.P)).toFixed(3)}</td></tr>`};
+  const grupo=(f)=>[...new Set(L.map(f))].map(g=>fila(g,L.filter(x=>f(x)===g))).join('');
+  return `<div class="card w"><table><tr>${['','N','Acierto','Prob. media','Cuota media','ROI','Brier','Log loss'].map(c=>`<th>${c}</th>`).join('')}</tr>${fila('Total',L)}${grupo(x=>x.mercado)}${grupo(x=>x.liga)}${grupo(x=>x.C<1.5?'Cuota < 1,50':x.C<2?'Cuota 1,50-2':'Cuota ≥ 2')}</table></div>`;
+}
+function valor(l,q){
+  const d=$('d').value,pct=x=>(x*100).toFixed(1)+' %';
+  const L=V.filter(x=>Date.parse(x.fecha)>Date.now()&&(!l||x.liga===l)&&(!d||x.fecha.slice(0,10)===d)&&x.partido.toLowerCase().includes(q)&&(!fv.m||x.mercado===fv.m)&&(!fv.c||x.casa===fv.c)&&x.P*100>=fv.p&&x.ev*100>=fv.e)
+    .sort((a,b)=>fv.o==='fecha'?a.fecha.localeCompare(b.fecha):b[fv.o]-a[fv.o]);
+  const sel=(k,o)=>`<select data-fv="${k}">${o.map(([v,t])=>`<option value="${v}" ${String(fv[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select>`;
+  return `<h2>Apuestas con valor</h2><div class="f" style="margin-bottom:20px">${sel('m',[['','Mercado'],...[...new Set(V.map(x=>x.mercado))].map(x=>[x,x])])}${sel('c',[['','Casa'],['Bet365','Bet365'],['Winamax','Winamax']])}${sel('p',[[0,'Probabilidad'],[40,'≥ 40 %'],[55,'≥ 55 %'],[70,'≥ 70 %']])}${sel('e',[[0,'EV'],[3,'≥ 3 %'],[8,'≥ 8 %'],[15,'≥ 15 %']])}${sel('o',[['prudente','Orden: fiabilidad'],['ev','EV'],['ventaja','Ventaja'],['fecha','Fecha']])}</div>
+<div class="grid">${L.slice(0,60).map(x=>`<div class="card"><small>${limpio(x.liga)} · ${new Date(x.fecha).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small><div><b>${limpio(x.partido)}</b></div><div class="row"><div><small>${x.mercado}</small><br><b>${limpio(x.texto)}</b></div><div style="text-align:right"><span class="hot">${x.C.toFixed(2)}</span><br><small>${x.casa}</small></div></div>${[['Probabilidad del modelo',pct(x.P)+' ± '+Math.round(x.margen*100)],['Probabilidad implícita',pct(1/x.C)],['Ventaja',pct(x.ventaja)],['Valor esperado','+'+pct(x.ev)],['Confianza',x.confianza+' · '+x.n+' partidos'],['Cuota consultada',new Date(x.hora).toLocaleString('es-ES',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})]].map(([t,v])=>`<div class="row"><small>${t}</small><span>${v}</span></div>`).join('')}</div>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}</div>
+<p><small>El valor es una estimación del modelo, no una apuesta segura. +18.</small></p><h2>Rendimiento registrado</h2>${metricas()}`;
+}
 function pinta(){
   const clave=[vista,sel?.id,det?.o.nombre,tab].join(),caja=$('v');
   if(clave!==antes){antes=clave;caja.classList?.remove('entra');void caja.offsetWidth;caja.classList?.add('entra');clearTimeout(finAnim);finAnim=setTimeout(()=>caja.classList?.remove('entra'),1200)}
@@ -452,7 +471,7 @@ function pinta(){
   if(vista==='j'||sel)cargarJugadores();
   $('hist').hidden=vista!=='p'||!!det;
   if(det){$('v').innerHTML=detalle();enlazar();return}
-  $('d').hidden=vista!=='p';
+  $('d').hidden=vista!=='p'&&vista!=='o';
   if(sel){$('v').innerHTML=ficha(sel);$('back').onclick=()=>history.back();
   document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pm=+b.dataset.pm;pinta()});
   document.querySelectorAll('[data-cu]').forEach(i=>i.oninput=()=>{const c=+i.value,v=c>1?c*i.dataset.pr-1:null,o=i.parentNode.querySelector('.valor');mias[i.dataset.cu]=v==null?'':c;o.textContent=v==null?'-':(v>0?'+':'')+Math.round(v*100)+' %';o.style.color=v==null?'':v>0?'var(--g)':'#f87171'});document.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>{
@@ -464,6 +483,7 @@ function pinta(){
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card partido" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small style="display:block">${p.cuotas?.bet365?'Bet365'+(p.cuotas.hora?' · '+new Date(p.cuotas.hora).toLocaleString('es-ES',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):''):p.op?'Sin cuotas de Bet365':'Aún no localizado en OddsPapi'}</small><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b style="text-align:right">${p.visitante.nombre} ${esc(p.visitante)}</b></div>${p.p?`<div class="bar">${p.p.map(v=>`<i style="width:${v}%"></i>`).join('')}</div><div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div>`:''}</button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
     document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
   if(vista==='h'){directo();$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
+  if(vista==='o'){$('v').innerHTML=valor(l,q);document.querySelectorAll('[data-fv]').forEach(s=>s.onchange=()=>{fv[s.dataset.fv]=s.value;pinta()});return}
   if(vista==='s'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
   if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});abrir();return}
   const enLiga=new Set((D.equipos||[]).filter(e=>e.liga!=='Champions League').map(e=>e.nombre));
@@ -490,3 +510,5 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).th
   pinta();
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="cuenta.js"></script>
