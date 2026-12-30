@@ -44,7 +44,7 @@ h2{font-size:19px;font-weight:800;margin:34px 0 14px}small{color:var(--m)}
 .cm{width:84px;padding:4px 8px;text-align:center;font-weight:800;border-radius:10px;display:block;margin:4px auto 0}
 </style>
 <aside><div class="marca">Pizarra</div><button data-v="p" class="on">Partidos</button><button data-v="e">Equipos</button><button data-v="j">Jugadores</button><button data-v="o">Valor</button><button data-v="s">Stakazos</button><button data-v="h">Historial</button></aside>
-<main><div class="f"><input id="q" placeholder="Buscar equipo o jugador"><select id="l" aria-label="Liga"><option value="">Todas las ligas</option></select><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
+<main><div id="barra-cuenta" style="display:flex;justify-content:flex-end;gap:10px;margin-bottom:18px"><button id="bin" onclick="if(!window.cuentasListas)alert('No se ha cargado el acceso. Comprueba que cuenta.js está en la carpeta docs y recarga con Ctrl+F5.')">Iniciar sesión</button><button id="bup" onclick="if(!window.cuentasListas)alert('No se ha cargado el acceso. Comprueba que cuenta.js está en la carpeta docs y recarga con Ctrl+F5.')">Registrarse</button></div><div class="f"><input id="q" placeholder="Buscar equipo o jugador"><select id="l" aria-label="Liga"><option value="">Todas las ligas</option></select><input id="d" type="date" aria-label="Fecha"><select id="p" aria-label="Periodo"><option value="">Toda la temporada</option><option value="10">Últimos 10 partidos</option></select></div>
 <div class="info"><div id="hist">Historial de apuestas de interés: cargando…</div><span id="u">Cargando…</span></div>
 <div id="v"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div><p style="margin-top:40px"><small>+18. Información estadística, sin garantías de acierto. Apostar puede causar adicción: juega con responsabilidad.</small></p></main>
 <script>
@@ -511,4 +511,4 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).th
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="cuenta.js"></script>
+<script src="cuenta.js?v=3"></script>

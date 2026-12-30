@@ -13,7 +13,8 @@ dialog.acc[open]{animation:sube .35s cubic-bezier(.22,.8,.3,1)}@keyframes sube{f
 .acc h2{margin:0 0 4px;font-size:24px}.acc label{display:block;font-size:13px;color:var(--m);margin-top:14px}.acc input:not([type=checkbox]){width:100%;margin-top:4px;padding:13px 16px}
 .acc .ancha{width:100%;margin-top:18px;padding:13px}.acc .enlace{border:0;padding:6px 0;color:var(--g);background:none}.pestanas{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#ffffff08;padding:5px;border-radius:14px;margin:18px 0 4px}.pestanas button{border:0}
 #msg{font-size:14px;min-height:22px}#msg.mal{color:#ff6b7a}#msg.bien{color:var(--g)}.cierra{position:absolute;right:14px;top:14px;border:0;padding:4px 10px}`;document.head.append(css);
-const barra=document.createElement('div');barra.className='barra-cuenta';document.querySelector('main').prepend(barra);
+window.cuentasListas=true;
+let barra=$$('barra-cuenta');if(!barra){barra=document.createElement('div');document.querySelector('main').prepend(barra)}barra.className='barra-cuenta';
 function pintaBarra(){
   barra.innerHTML=yo?`<button id="bmi">${limpio(perfil?.nombre||yo.email.split('@')[0])} · Mi cuenta</button>`:'<button id="bin">Iniciar sesión</button><button id="bup" class="primario">Registrarse</button>';
   if(yo)$$('bmi').onclick=cuenta;else{$$('bin').onclick=()=>acceso('in');$$('bup').onclick=()=>acceso('up')}
@@ -44,7 +45,7 @@ ${rec?'':'<label style="display:flex;gap:8px;align-items:center"><input type="ch
     try{
       if(rec)hecho(await sb.auth.resetPasswordForEmail(email,{redirectTo:web}),'Si el correo tiene cuenta, recibirás el enlace. Mira también en spam.');
       else if(up){const r=await sb.auth.signUp({email,password,options:{emailRedirectTo:web}});
-        if(!r.error&&r.data.user&&!r.data.user.identities?.length)aviso('Ese correo ya tiene cuenta. Inicia sesión o recupera la contraseña.');else hecho(r,'Revisa tu correo para verificar la cuenta.')}
+        if(!r.error&&r.data.user&&!r.data.user.identities?.length){acceso('in');$$('em').value=email;aviso('Ese correo ya tiene cuenta: escribe tu contraseña aquí o pulsa «He olvidado la contraseña».');return}else hecho(r,'Revisa tu correo para verificar la cuenta.')}
       else{const r=await sb.auth.signInWithPassword({email,password});if(r.error)hecho(r);else dlg.close()}
     }catch(x){aviso('No hay conexión con el servidor. Inténtalo de nuevo.')}
     b.disabled=false;b.textContent=texto;
