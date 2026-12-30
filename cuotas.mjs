@@ -125,7 +125,7 @@ else try{
           const {extra,...c}=leer(p,B.markets,mercados,total);
           if(!c[1]&&!extra.length) continue;
           if(casa==='bet365'){p.cuotas={...c,bet365:true,hora:new Date().toISOString()};p.extra=extra}
-          else p.winamax={...c,extra};
+          else p.winamax={...c,extra,hora:new Date().toISOString()};
           n++;
         }
         cambios=true; console.log('Partidos con cuota de',casa+':',n);
@@ -280,3 +280,4 @@ try{
   }
   fs.writeFileSync('docs/top1.json',JSON.stringify(H)); fs.writeFileSync('docs/data.json',JSON.stringify(D));
 }catch(e){console.log('Top 1:',e.message)}
+try{await import('./valor.mjs')}catch(e){console.log('Valor:',e.message)}
