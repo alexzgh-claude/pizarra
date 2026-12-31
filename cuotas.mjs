@@ -143,6 +143,8 @@ else try{
   if(cambios&&process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,'cambios=si\n');
 }catch(e){console.log('OddsPapi:',e.message)}
 
+try{await import('./oddsdirect.mjs')}catch(e){console.log('OddsDirect:',e.message)}
+
 // Predicción combinada: mitad modelo propio, mitad mercado (cuotas sin el margen de la casa)
 {
   const D=JSON.parse(fs.readFileSync('docs/data.json'));
@@ -197,6 +199,7 @@ try{
           let cuota=null;
           if(!lado&&c) cuota=k==='gf'&&lin===2.5?c[tipo==='over'?'mas':'menos']:p.extra?.find(x=>x.g===k&&x.tipo===tipo&&x.linea===lin)?.cuota;
           // sin cuota solo valen líneas exigentes (55-75 %); con cuota, desde 55 %
+          if(lado&&c) cuota=p.porEquipo?.find(x=>x.g===k&&x.lado===lado&&x.tipo===tipo&&x.linea===lin)?.cuota;
           if(!cuota||cuota<1.2||cuota>3||pr<.55||pr>.9) continue;
           // frecuencia en los últimos 10 de cada equipo implicado
           const frec=(est,total)=>{const v=(est.hist||[]).slice(-10).map(h=>total?(h[k]==null||h[k+'C']==null?null:h[k]+h[k+'C']):h[k]).filter(x=>x!=null);return v.length>=5?v.filter(x=>tipo==='over'?x>lin:x<lin).length/v.length:null};

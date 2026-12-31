@@ -1,0 +1,57 @@
+// Cuotas de bet365 desde OddsDirect (en beta). Complemento: si algo falla, no se cambia nada
+import fs from 'node:fs';
+const KEY=process.env.ODDSDIRECT_KEY, leer=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d;
+const LIGAS={'Premier League':/^england premier league$/i,'LaLiga':/^spain (la ?liga|primera (liga|division))$/i,'Serie A':/^italy serie a$/i,
+  'Bundesliga':/^germany bundesliga( 1| i)?$/i,'Ligue 1':/^france ligue 1$/i,'Champions League':/^(uefa |europe )?champions league$/i};
+let gastadas=0;
+const get=async ruta=>{
+  if(gastadas>=80) throw new Error('límite por ejecución');
+  gastadas++; await new Promise(ok=>setTimeout(ok,600));
+  const r=await fetch('https://oddsdirect.dev/api/football/'+ruta,{headers:{'X-API-Key':KEY}});
+  if(!r.ok) throw new Error(`HTTP ${r.status} en ${ruta.split('?')[0]}`);
+  return r.json();
+};
+const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','real','deportivo','sporting'].includes(w));
+const igual=(a,b)=>pal(a).some(x=>pal(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
+if(KEY) try{
+  const D=leer('docs/data.json'), C=leer('docs/od.json',{t:0,partidos:[]}), ahora=Date.now();
+  if(ahora-C.t>6*36e5){ // lista de partidos: cada 6 horas
+    const comps=(await get('competitions')).data, lista=[];
+    for(const [liga,re] of Object.entries(LIGAS)){
+      const c=comps.find(x=>re.test(x.name)); if(!c){console.log('OddsDirect: no encuentro',liga);continue}
+      for(const f of (await get(`fixtures?competition_id=${c.id}&limit=100`)).data) lista.push({id:f.fixture_id,liga,h:f.home_team.name,a:f.away_team.name,t:f.kickoff});
+    }
+    C.t=ahora; C.partidos=lista;
+  }
+  let n=0, equipo=0; const nombres=new Set();
+  for(const p of [...D.partidos].sort((a,b)=>a.fecha.localeCompare(b.fecha))){
+    const h=(Date.parse(p.fecha)-ahora)/36e5; if(h<=0||h>96) continue;
+    const edad=(ahora-Date.parse(p.cuotas?.od||0))/36e5; if(edad<(h<12?.4:h<24?1:3)) continue;
+    const c=C.partidos.filter(f=>f.liga===p.liga&&Math.abs(Date.parse(f.t)-Date.parse(p.fecha))<72e5).map(f=>[+igual(p.local.nombre,f.h)+ +igual(p.visitante.nombre,f.a),f]).sort((x,y)=>y[0]-x[0]);
+    if(!c[0]?.[0]||c[0][0]===c[1]?.[0]) continue;
+    const f=c[0][1];
+    let filas; try{filas=(await get(`fixtures/${f.id}/odds?available=1`)).data}catch(e){console.log('OddsDirect:',e.message);break}
+    const q={}, extra=[], porEquipo=[];
+    for(const s of filas){
+      if(s.suspended||s.period!=='ft'||s.player||!(s.odds>1)) continue;
+      nombres.add(s.market);
+      if(s.market_key==='match_result'){q[s.name==='Draw'?'X':s.name===f.h?1:s.name===f.a?2:'?']=s.odds;continue}
+      if(s.market_key==='both_teams_to_score'){if(/^(yes|no)$/i.test(s.name))extra.push({g:'btts',tipo:s.name.toLowerCase(),linea:0,cuota:s.odds});continue}
+      const m=s.market;
+      if(/half|1st|2nd|asian|handicap|race|odd|exact|range|player|minute|point|first|last|result|3.?way/i.test(m)) continue;
+      const g=s.market_key==='over_under'?'gf':/corner/i.test(m)?'corners':/card|booking/i.test(m)&&!/red/i.test(m)?'amarillas':/shots? on target/i.test(m)?'puerta':/shots/i.test(m)?'tiros':null;
+      const tipo=(s.name.match(/\b(over|under)\b/i)||[])[1]?.toLowerCase();
+      if(!g||!tipo||typeof s.line!=='number') continue;
+      if(s.team){const lado=igual(s.team,f.h)&&!igual(s.team,f.a)?'l':igual(s.team,f.a)&&!igual(s.team,f.h)?'v':null; if(lado)porEquipo.push({g,lado,tipo,linea:s.line,cuota:s.odds})}
+      else extra.push({g,tipo,linea:s.line,cuota:s.odds});
+    }
+    if(!q[1]||!q.X||!q[2]) continue; // respuesta incompleta: se deja lo que había
+    const linea=t=>extra.find(x=>x.g==='gf'&&x.linea===2.5&&x.tipo===t)?.cuota??null, iso=new Date().toISOString();
+    p.cuotas={1:q[1],X:q.X,2:q[2],mas:linea('over'),menos:linea('under'),bet365:true,hora:iso,od:iso}; p.extra=extra; p.porEquipo=porEquipo; p.op=true;
+    n++; equipo+=porEquipo.length;
+  }
+  fs.writeFileSync('docs/od.json',JSON.stringify(C));
+  if(n){fs.writeFileSync('docs/data.json',JSON.stringify(D)); if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'cambios=si\n')}
+  console.log('OddsDirect: partidos actualizados',n,'· líneas por equipo',equipo,'· peticiones',gastadas);
+  if(nombres.size) console.log('OddsDirect mercados:',[...nombres].filter(x=>/corner|card|booking|shot|foul|team|goals/i.test(x)).join(' | '));
+}catch(e){console.log('OddsDirect falló, se mantiene lo anterior:',e.message)}

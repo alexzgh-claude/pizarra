@@ -205,7 +205,7 @@ partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 // conservar las últimas cuotas de Bet365 y Winamax: si OddsPapi falla, no desaparecen
 for(const p of partidos){
   const v=read('docs/data.json',{}).partidos?.find(x=>x.id===p.id); if(!v) continue;
-  if(v.cuotas?.bet365){p.cuotas=v.cuotas;p.extra=v.extra}
+  if(v.cuotas?.bet365){p.cuotas=v.cuotas;p.extra=v.extra;p.porEquipo=v.porEquipo;p.op=v.op}
   if(v.winamax) p.winamax=v.winamax;
 }
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
