@@ -354,7 +354,7 @@ function historial(l,q){
   }).filter(x=>x.enJuego||x.fin).sort((a,b)=>b.enJuego-a.enJuego||b.fecha.localeCompare(a.fecha));
   const res=filas.flatMap(x=>x.ap).filter(s=>s.fin&&s.ok!=null),ok=res.filter(s=>s.ok).length;
   return `<h2>APUESTAS DE INTERÉS${res.length?` · ${ok} de ${res.length} (${Math.round(ok/res.length*100)} %)`:''}</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button>
-<div class="grid" style="margin-top:16px">${filas.slice(0,200).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?'Tuya':s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
+<div class="grid" style="margin-top:16px">${filas.slice(0,200).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?(globalThis.esAdmin?'Tuya':'Ajustada'):s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
@@ -511,4 +511,4 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).th
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="cuenta.js?v=3"></script>
+<script src="cuenta.js?v=4"></script>

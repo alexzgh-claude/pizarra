@@ -6,9 +6,9 @@ const web=location.origin+location.pathname;
 let yo=null,perfil=null,recuperando=false;
 window.esAdmin=false;
 const $$=i=>document.getElementById(i);
-const css=document.createElement('style');css.textContent=`.barra-cuenta{display:flex;justify-content:flex-end;gap:10px;margin-bottom:18px}
+const css=document.createElement('style');css.textContent=`.perfil{display:flex;align-items:center;gap:10px;border-radius:99px;padding:5px 16px 5px 5px}.perfil i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:var(--g);color:#06130d}.barra-cuenta{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:18px}
 .primario{background:linear-gradient(135deg,var(--g),#22c58b);border:0;color:#06130d;font-weight:800}.primario:hover{filter:brightness(1.08);background:linear-gradient(135deg,var(--g),#22c58b)}
-dialog.acc{margin:auto;width:94%;max-width:420px;padding:32px;border-radius:24px;color:var(--t);box-shadow:0 30px 80px #000a}dialog.acc.ancho{max-width:760px}dialog.acc::backdrop{background:#05070bcc;backdrop-filter:blur(8px)}
+dialog.acc:not([open]){display:none!important}dialog.acc{position:fixed;inset:0;height:fit-content;max-height:90vh;overflow:auto;margin:auto;width:94%;max-width:420px;padding:32px;border-radius:24px;color:var(--t);box-shadow:0 30px 80px #000a}dialog.acc.ancho{max-width:760px}dialog.acc::backdrop{background:#05070bcc;backdrop-filter:blur(8px)}
 dialog.acc[open]{animation:sube .35s cubic-bezier(.22,.8,.3,1)}@keyframes sube{from{opacity:0;transform:translateY(18px) scale(.97)}}
 .acc h2{margin:0 0 4px;font-size:24px}.acc label{display:block;font-size:13px;color:var(--m);margin-top:14px}.acc input:not([type=checkbox]){width:100%;margin-top:4px;padding:13px 16px}
 .acc .ancha{width:100%;margin-top:18px;padding:13px}.acc .enlace{border:0;padding:6px 0;color:var(--g);background:none}.pestanas{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#ffffff08;padding:5px;border-radius:14px;margin:18px 0 4px}.pestanas button{border:0}
@@ -16,7 +16,7 @@ dialog.acc[open]{animation:sube .35s cubic-bezier(.22,.8,.3,1)}@keyframes sube{f
 window.cuentasListas=true;
 let barra=$$('barra-cuenta');if(!barra){barra=document.createElement('div');document.querySelector('main').prepend(barra)}barra.className='barra-cuenta';
 function pintaBarra(){
-  barra.innerHTML=yo?`<button id="bmi">${limpio(perfil?.nombre||yo.email.split('@')[0])} · Mi cuenta</button>`:'<button id="bin">Iniciar sesión</button><button id="bup" class="primario">Registrarse</button>';
+  barra.innerHTML=yo?`<button id="bmi" class="perfil" title="Mi cuenta"><i>${limpio((perfil?.nombre||yo.email)[0].toUpperCase())}</i><span>${limpio(perfil?.nombre||yo.email.split('@')[0])}</span></button>`:'<button id="bin">Iniciar sesión</button><button id="bup" class="primario">Registrarse</button>';
   if(yo)$$('bmi').onclick=cuenta;else{$$('bin').onclick=()=>acceso('in');$$('bup').onclick=()=>acceso('up')}
 }
 const dlg=document.createElement('dialog');dlg.className='card acc';document.body.append(dlg);
