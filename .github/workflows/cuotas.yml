@@ -14,7 +14,7 @@ jobs:
         with: {node-version: 22}
       - id: odds
         run: node cuotas.mjs
-        env: {ODDS_KEY: '${{ secrets.ODDS_KEY }}'}
+        env: {FOOTBALL_TOKEN: '${{ secrets.FOOTBALL_TOKEN }}', ODDS_KEY: '${{ secrets.ODDS_KEY }}', ODDSDIRECT_KEY: '${{ secrets.ODDSDIRECT_KEY }}'}
       - run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
