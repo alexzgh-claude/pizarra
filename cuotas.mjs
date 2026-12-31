@@ -113,6 +113,7 @@ else try{
       .map(p=>[+parecido(p.local.nombre,f.h)+ +parecido(p.visitante.nombre,f.a),p]).sort((x,y)=>y[0]-x[0]);
       return c[0]?.[0]&&c[0][0]!==c[1]?.[0]?c[0][1]:null};
     for(const f of Object.values(FX.lista)){const p=buscar(f);if(p)p.op=true}
+    const recibidos=new Set();
     for(const casa of casas){
       if(!quedan())break;
       try{
@@ -122,6 +123,7 @@ else try{
           const f=FX.lista[o.fixtureId], B=o.bookmakerOdds?.[casa];
           if(!f||!B?.markets||B.suspended||B.bookmakerIsActive===false) continue;
           const p=buscar(f); if(!p) continue;
+          if(casa==='bet365') for(const mk of Object.keys(B.markets)){const i=mercados.find(x=>String(x.marketId)===mk);if(i&&/corner|card|booking|shot|foul|team|home|away/i.test(i.marketName))recibidos.add(i.marketName)}
           const {extra,...c}=leer(p,B.markets,mercados,total);
           if(!c[1]&&!extra.length) continue;
           if(casa==='bet365'){p.cuotas={...c,bet365:true,hora:new Date().toISOString()};p.extra=extra}
@@ -129,6 +131,7 @@ else try{
           n++;
         }
         cambios=true; console.log('Partidos con cuota de',casa+':',n);
+        if(casa==='bet365') console.log('Mercados de estadísticas que envía Bet365:',[...recibidos].sort().join(' | ')||'ninguno');
         if(casa==='bet365')C.ultima[elegido.g]=ahora; else C.wina=true;
       }catch(e){console.log(casa,e.message)}
     }
