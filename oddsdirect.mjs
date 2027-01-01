@@ -14,8 +14,9 @@ const get=async ruta=>{
 const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','real','deportivo','sporting'].includes(w));
 const igual=(a,b)=>pal(a).some(x=>pal(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 if(KEY) try{
+  console.log('OddsDirect: versión 3');
   const D=leer('docs/data.json'), C=leer('docs/od.json',{t:0,partidos:[]}), ahora=Date.now();
-  if(ahora-C.t>6*36e5||!C.partidos.some(f=>Date.parse(f.t)>ahora)){ // lista de partidos: cada 6 horas
+  if(C.v!==3||ahora-C.t>6*36e5||!C.partidos.some(f=>Date.parse(f.t)>ahora)){ // lista de partidos: cada 6 horas
     const comps=(await get('competitions')).data, lista=[];
     for(const [liga,re] of Object.entries(LIGAS)){
       const c=comps.find(x=>re.test(x.name)); if(!c){const pais=(liga==='Champions League'?'champions':re.source.slice(1).split(' ')[0]);console.log('OddsDirect: no encuentro',liga,'| parecidas:',comps.filter(x=>x.name.toLowerCase().includes(pais)).map(x=>x.name).slice(0,12).join('; ')||'ninguna','| total',comps.length);continue}
@@ -26,7 +27,7 @@ if(KEY) try{
         cursor=r.meta?.next_cursor; if(!cursor) break;
       }
     }
-    C.t=ahora; C.partidos=lista;
+    C.t=ahora; C.v=3; C.partidos=lista;
   }
   let n=0, equipo=0; const nombres=new Set();
   for(const p of [...D.partidos].sort((a,b)=>a.fecha.localeCompare(b.fecha))){
@@ -54,6 +55,10 @@ if(KEY) try{
     const linea=t=>extra.find(x=>x.g==='gf'&&x.linea===2.5&&x.tipo===t)?.cuota??null, iso=new Date().toISOString();
     p.cuotas={1:q[1],X:q.X,2:q[2],mas:linea('over'),menos:linea('under'),bet365:true,hora:iso,od:iso}; p.extra=extra; p.porEquipo=porEquipo; p.op=true;
     n++; equipo+=porEquipo.length;
+  }
+  for(const liga of Object.keys(LIGAS)){
+    const f=C.partidos.filter(x=>x.liga===liga).map(x=>x.t).sort();
+    console.log('OddsDirect',liga+':',f.length?`${f.length} partidos, del ${f[0].slice(0,10)} al ${f.at(-1).slice(0,10)}`:'ninguno futuro');
   }
   const proximos=D.partidos.filter(p=>{const h=(Date.parse(p.fecha)-ahora)/36e5;return h>0&&h<=96});
   console.log('OddsDirect: en su lista',C.partidos.length,'partidos · en la web a menos de 4 días',proximos.length);
