@@ -16,7 +16,7 @@ const get=async ruta=>{
 const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2&&!['club','real','deportivo','sporting'].includes(w));
 const igual=(a,b)=>pal(a).some(x=>pal(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 if(KEY) try{
-  console.log('OddsDirect: versión 4');
+  console.log('OddsDirect: versión 5');
   const D=leer('docs/data.json'), C=leer('docs/od.json',{t:0,partidos:[]}), ahora=Date.now();
   if(C.v!==3||ahora-C.t>6*36e5||!C.partidos.some(f=>Date.parse(f.t)>ahora)){ // lista de partidos: cada 6 horas
     const comps=(await get('competitions')).data, lista=[];
@@ -31,10 +31,10 @@ if(KEY) try{
     }
     C.t=ahora; C.v=3; C.partidos=lista;
   }
-  let n=0, equipo=0; const nombres=new Set(), muestras={};
+  let n=0, equipo=0, totales=0; const nombres=new Set(), muestras={};
   for(const p of [...D.partidos].sort((a,b)=>a.fecha.localeCompare(b.fecha))){
     const h=(Date.parse(p.fecha)-ahora)/36e5; if(h<=0||h>96) continue;
-    const edad=p.cuotas?.odv===4?(ahora-Date.parse(p.cuotas.od))/36e5:1e9; if(edad<(h<12?.4:h<24?1:3)) continue;
+    const edad=p.cuotas?.odv===5?(ahora-Date.parse(p.cuotas.od))/36e5:1e9; if(edad<(h<12?.4:h<24?1:3)) continue;
     const c=C.partidos.filter(f=>f.liga===p.liga&&Math.abs(Date.parse(f.t)-Date.parse(p.fecha))<72e5).map(f=>[+igual(p.local.nombre,f.h)+ +igual(p.visitante.nombre,f.a),f]).sort((x,y)=>y[0]-x[0]);
     if(!c[0]?.[0]||c[0][0]===c[1]?.[0]) continue;
     const f=c[0][1];
@@ -55,8 +55,15 @@ if(KEY) try{
       (lado?porEquipo:extra).push(lado?{g,lado,tipo,linea:s.line,cuota:s.odds}:{g,tipo,linea:s.line,cuota:s.odds});
     }
     if(!q[1]||!q.X||!q[2]) continue; // respuesta incompleta: se deja lo que había
+    const anterior=p.cuotas?.bet365?p.cuotas:null;
     const linea=t=>extra.find(x=>x.g==='gf'&&x.linea===2.5&&x.tipo===t)?.cuota??null, iso=new Date().toISOString();
-    p.cuotas={1:q[1],X:q.X,2:q[2],mas:linea('over'),menos:linea('under'),bet365:true,hora:iso,od:iso,odv:4}; p.extra=extra; p.porEquipo=porEquipo; p.op=true;
+    p.cuotas={1:q[1],X:q.X,2:q[2],mas:linea('over'),menos:linea('under'),bet365:true,hora:iso,od:iso,odv:5};
+    // se suman a las líneas de Bet365 ya guardadas (menos de 24 h y sin el fallo antiguo), no las sustituyen
+    const valido=anterior&&(!anterior.od||anterior.odv>=4)&&ahora-Date.parse(anterior.hora||0)<864e5;
+    const sumar=(nuevas,viejas)=>[...nuevas,...(valido&&viejas||[]).filter(x=>!nuevas.some(y=>y.g===x.g&&y.tipo===x.tipo&&y.linea===x.linea&&y.lado===x.lado))];
+    p.extra=sumar(extra,p.extra); p.porEquipo=sumar(porEquipo,p.porEquipo);
+    for(const [k,t] of [['mas','over'],['menos','under']]) if(p.cuotas[k]==null&&valido) p.cuotas[k]=anterior[k]??null;
+    totales+=extra.length; p.op=true;
     n++; equipo+=porEquipo.length;
   }
   for(const liga of Object.keys(LIGAS)){
@@ -68,7 +75,7 @@ if(KEY) try{
   if(!n) console.log('OddsDirect ejemplos suyos:',C.partidos.slice(0,3).map(f=>`${f.h} - ${f.a} ${f.t}`).join('; ')||'ninguno','| nuestros:',proximos.slice(0,3).map(p=>`${p.local.nombre} - ${p.visitante.nombre} ${p.fecha}`).join('; ')||'ninguno');
   fs.writeFileSync('docs/od.json',JSON.stringify(C));
   if(n){fs.writeFileSync('docs/data.json',JSON.stringify(D)); if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'cambios=si\n')}
-  console.log('OddsDirect: partidos actualizados',n,'· líneas por equipo',equipo,'· peticiones',gastadas);
+  console.log('OddsDirect: partidos actualizados',n,'· líneas de partido',totales,'· líneas por equipo',equipo,'· peticiones',gastadas);
   for(const [k,v] of Object.entries(muestras)) console.log('OddsDirect formato',k+':',v.join(' · '));
   if(nombres.size) console.log('OddsDirect mercados:',[...nombres].filter(x=>/corner|card|booking|shot|foul|team|goals/i.test(x)).join(' | '));
 }catch(e){console.log('OddsDirect falló, se mantiene lo anterior:',e.message)}
