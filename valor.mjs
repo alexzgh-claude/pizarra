@@ -4,7 +4,9 @@ const leer=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):d, ahora=Date.
 const D=leer('docs/data.json',{partidos:[]}), S=leer('docs/snapshots.json',{}), R=leer('docs/resultados.json',{}), M=leer('docs/historial.json',{});
 const masDe=(L,lin)=>{let t=Math.exp(-L),x=t;for(let i=1;i<=Math.floor(lin);i++){t*=L/i;x+=t}return 1-x};
 const NOM={gf:'Goles',corners:'Córners',amarillas:'Tarjetas',tiros:'Remates',btts:'Ambos marcan','1x2':'Ganador'};
-const salida=[];
+const salida=[], malas=leer('docs/snapshots-erroneos.json',{});
+for(const [id,x] of Object.entries(S)) if(x.fix!==4&&Date.parse(x.fecha)>ahora){malas[id]=x;delete S[id]}
+fs.writeFileSync('docs/snapshots-erroneos.json',JSON.stringify(malas));
 for(const p of D.partidos){
   if(!p.p||Date.parse(p.fecha)<=ahora) continue;
   const a=p.local.est,b=p.visitante.est, mejor={};
@@ -36,7 +38,7 @@ for(const p of D.partidos){
       P:+o.P.toFixed(4),C:o.C,casa:o.casa,ev:+ev.toFixed(4),ventaja:+(o.P-1/o.C).toFixed(4),n,margen:+sd.toFixed(3),
       confianza:prudente>0&&n>=15?'Alta':n>=10?'Media':'Baja',prudente:+prudente.toFixed(4),hora:o.hora};
     salida.push(fila);
-    S[id]??={...fila,registrado:new Date().toISOString(),version:VERSION,l:a?.nom,v:b?.nom}; // nunca se sobrescribe
+    S[id]??={...fila,registrado:new Date().toISOString(),version:VERSION,fix:4,l:a?.nom,v:b?.nom}; // nunca se sobrescribe
   }
 }
 // Resultados, en un archivo aparte de las predicciones
