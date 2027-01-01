@@ -25,10 +25,12 @@ for(const p of D.partidos){
     for(const [k,sel,P,C,texto] of ops) if(C>1&&P>0&&P<1&&!(mejor[k+sel]?.C>=C)) mejor[k+sel]={k,sel,P,C,texto,casa,hora:c.hora};
   }
   const n=Math.min(a?.j??p.local.j??0,b?.j??p.visitante.j??0);
-  for(const o of Object.values(mejor)){
+  let delPartido=0;
+  for(const o of Object.values(mejor).sort((x,y)=>y.P*y.C-x.P*x.C)){
     const ev=o.P*o.C-1;
     if(ev<=0||ev>.5||o.P<.2||o.C>6||n<5) continue; // EV enorme suele ser fallo del modelo
     const sd=Math.sqrt(o.P*(1-o.P)/n), prudente=(o.P-sd)*o.C-1;
+    if(prudente<=0||delPartido>=2) continue; delPartido++;
     const id=`${p.id}|${o.k}|${o.sel}`;
     const fila={id,partido:`${p.local.nombre} - ${p.visitante.nombre}`,liga:p.liga,fecha:p.fecha,mercado:NOM[o.k],k:o.k,sel:o.sel,texto:o.texto,
       P:+o.P.toFixed(4),C:o.C,casa:o.casa,ev:+ev.toFixed(4),ventaja:+(o.P-1/o.C).toFixed(4),n,margen:+sd.toFixed(3),

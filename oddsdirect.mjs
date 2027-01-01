@@ -15,10 +15,10 @@ const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z
 const igual=(a,b)=>pal(a).some(x=>pal(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 if(KEY) try{
   const D=leer('docs/data.json'), C=leer('docs/od.json',{t:0,partidos:[]}), ahora=Date.now();
-  if(ahora-C.t>6*36e5){ // lista de partidos: cada 6 horas
+  if(ahora-C.t>6*36e5||!C.partidos.length){ // lista de partidos: cada 6 horas
     const comps=(await get('competitions')).data, lista=[];
     for(const [liga,re] of Object.entries(LIGAS)){
-      const c=comps.find(x=>re.test(x.name)); if(!c){console.log('OddsDirect: no encuentro',liga);continue}
+      const c=comps.find(x=>re.test(x.name)); if(!c){const pais=(liga==='Champions League'?'champions':re.source.slice(1).split(' ')[0]);console.log('OddsDirect: no encuentro',liga,'| parecidas:',comps.filter(x=>x.name.toLowerCase().includes(pais)).map(x=>x.name).slice(0,12).join('; ')||'ninguna','| total',comps.length);continue}
       for(const f of (await get(`fixtures?competition_id=${c.id}&limit=100`)).data) lista.push({id:f.fixture_id,liga,h:f.home_team.name,a:f.away_team.name,t:f.kickoff});
     }
     C.t=ahora; C.partidos=lista;
@@ -50,6 +50,9 @@ if(KEY) try{
     p.cuotas={1:q[1],X:q.X,2:q[2],mas:linea('over'),menos:linea('under'),bet365:true,hora:iso,od:iso}; p.extra=extra; p.porEquipo=porEquipo; p.op=true;
     n++; equipo+=porEquipo.length;
   }
+  const proximos=D.partidos.filter(p=>{const h=(Date.parse(p.fecha)-ahora)/36e5;return h>0&&h<=96});
+  console.log('OddsDirect: en su lista',C.partidos.length,'partidos · en la web a menos de 4 días',proximos.length);
+  if(!n) console.log('OddsDirect ejemplos suyos:',C.partidos.slice(0,3).map(f=>`${f.h} - ${f.a} ${f.t}`).join('; ')||'ninguno','| nuestros:',proximos.slice(0,3).map(p=>`${p.local.nombre} - ${p.visitante.nombre} ${p.fecha}`).join('; ')||'ninguno');
   fs.writeFileSync('docs/od.json',JSON.stringify(C));
   if(n){fs.writeFileSync('docs/data.json',JSON.stringify(D)); if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'cambios=si\n')}
   console.log('OddsDirect: partidos actualizados',n,'· líneas por equipo',equipo,'· peticiones',gastadas);
