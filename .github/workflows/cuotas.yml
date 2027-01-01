@@ -10,21 +10,23 @@ jobs:
     environment: {name: github-pages}
     steps:
       - uses: actions/checkout@v4
-        with: {ref: main}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - id: odds
         run: node cuotas.mjs
         env: {ODDS_KEY: '${{ secrets.ODDS_KEY }}', ODDSDIRECT_KEY: '${{ secrets.ODDSDIRECT_KEY }}'}
-      - run: |
+      - id: guardar
+        run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
           git add docs
           git commit -m cuotas || exit 0
-          git pull --rebase -X theirs
+          git pull --rebase
           git push
-      - if: steps.odds.outputs.cambios == 'si'
+          echo "hay=si" >> "$GITHUB_OUTPUT"
+      - if: steps.guardar.outputs.hay == 'si'
         uses: actions/upload-pages-artifact@v3
         with: {path: docs}
-      - if: steps.odds.outputs.cambios == 'si'
+      - if: steps.guardar.outputs.hay == 'si'
         uses: actions/deploy-pages@v4
+
