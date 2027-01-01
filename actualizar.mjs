@@ -126,7 +126,7 @@ async function deOtraLiga(nombre){
 for(const [code,liga] of Object.entries(LIGAS)){
   const matches=DATOS[code];
   let EST={};
-  try{EST=await estadisticas(code)}catch(e){console.log('Sin estadísticas de',code,e.message)}
+  try{if(CSV[code])EST=await estadisticas(code)}catch(e){console.log('Sin estadísticas de',code,e.message)}
   Object.assign(GLOBAL,EST);
   const nombres={}, escudos={};
   for(const m of matches) for(const q of [m.homeTeam,m.awayTeam]) if(q.id){nombres[q.id]=q.shortName||q.name;escudos[q.id]=q.crest}
@@ -206,7 +206,7 @@ partidos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 for(const p of partidos){
   const v=read('docs/data.json',{}).partidos?.find(x=>x.id===p.id); if(!v) continue;
   if(v.cuotas?.bet365){p.cuotas=v.cuotas;p.extra=v.extra;p.porEquipo=v.porEquipo;p.op=v.op}
-  if(v.winamax) p.winamax=v.winamax;
+  if(v.winamax&&Date.now()-Date.parse(v.winamax.hora||0)<864e5) p.winamax=v.winamax; // caducan a las 24 h
 }
 fs.writeFileSync('docs/data.json',JSON.stringify({actualizado:new Date().toISOString(),partidos,equipos,prueba:prueba.n?{n:prueba.n,modelo:prueba.modelo/prueba.n,base:prueba.base/prueba.n}:null}));
 fs.writeFileSync('docs/historial.json',JSON.stringify(hist));

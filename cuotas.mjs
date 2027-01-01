@@ -126,7 +126,12 @@ else try{
           if(casa==='bet365') for(const mk of Object.keys(B.markets)){const i=mercados.find(x=>String(x.marketId)===mk);if(i&&/corner|card|booking|shot|foul|team|home|away/i.test(i.marketName))recibidos.add(i.marketName)}
           const {extra,...c}=leer(p,B.markets,mercados,total);
           if(!c[1]&&!extra.length) continue;
-          if(casa==='bet365'){p.cuotas={...c,bet365:true,hora:new Date().toISOString()};p.extra=extra}
+          if(casa==='bet365'){
+            const v=p.cuotas?.bet365?p.cuotas:null, valido=v&&(!v.od||v.odv>=4)&&Date.now()-Date.parse(v.hora||0)<864e5;
+            const nuevos=Object.fromEntries(Object.entries(c).filter(([,q])=>q));
+            p.cuotas={...(valido?v:{}),...nuevos,bet365:true,hora:new Date().toISOString()};
+            p.extra=[...extra,...(valido&&p.extra||[]).filter(x=>!extra.some(y=>y.g===x.g&&y.tipo===x.tipo&&y.linea===x.linea))];
+          }
           else p.winamax={...c,extra,hora:new Date().toISOString()};
           n++;
         }

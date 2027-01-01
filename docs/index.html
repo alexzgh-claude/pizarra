@@ -132,7 +132,7 @@ function jugadoresDe(q,liga){
 function cuotasBet365(p,k){
   if(k==='fueras')return '';
   const c=p.cuotas?.bet365?p.cuotas:null,a=per(p.local.est),b=per(p.visitante.est);
-  if(c?.od&&c.odv!==4)return '<h2>Cuotas Bet365</h2><p>Pendientes de volver a consultarse.</p>';
+  if(c?.od&&!(c.odv>=4))return '<h2>Cuotas Bet365</h2><p>Pendientes de volver a consultarse.</p>';
   let l=null,v=null;
   if(k==='gf'&&p.xg){[l,v]=p.xg}else if(a?.[k]&&b?.[k]){l=(a[k][0]+b[k][1])/2;v=(b[k][0]+a[k][1])/2}
   const grupos=[['Total del partido',(c&&p.extra||[]).filter(x=>x.g===k),l==null?null:l+v],
