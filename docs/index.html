@@ -128,23 +128,21 @@ function jugadoresDe(q,liga){
   if(J)memo.set(clave,res);return res;
 }
 // Sección de una estadística: promedios, esperado del modelo, líneas y jugadores
-// Cuotas de Bet365 por estadística: partido, local y visitante
-function cuotasBet365(p,k){
-  if(k==='fueras')return '';
-  const c=p.cuotas?.bet365?p.cuotas:null,a=per(p.local.est),b=per(p.visitante.est);
-  if(c?.od&&!(c.odv>=4))return '<h2>Cuotas Bet365</h2><p>Pendientes de volver a consultarse.</p>';
-  let l=null,v=null;
-  if(k==='gf'&&p.xg){[l,v]=p.xg}else if(a?.[k]&&b?.[k]){l=(a[k][0]+b[k][1])/2;v=(b[k][0]+a[k][1])/2}
-  const grupos=[['Total del partido',(c&&p.extra||[]).filter(x=>x.g===k),l==null?null:l+v],
-    [p.local.nombre,(c&&p.porEquipo||[]).filter(x=>x.g===k&&x.lado==='l'),l],[p.visitante.nombre,(c&&p.porEquipo||[]).filter(x=>x.g===k&&x.lado==='v'),v]];
-  if(k==='gf'&&c)for(const [tipo,q] of [['over',c.mas],['under',c.menos]])if(q&&!grupos[0][1].some(x=>x.linea===2.5&&x.tipo===tipo))grupos[0][1]=[...grupos[0][1],{tipo,linea:2.5,cuota:q}];
-  return `<h2>Cuotas Bet365</h2><div class="grid">${grupos.map(([titulo,L,esp])=>{
-    const lineas=[...new Set(L.map(x=>x.linea))].sort((x,y)=>x-y);
-    const celda=(lin,tipo)=>{const q=Math.max(0,...L.filter(x=>x.linea===lin&&x.tipo===tipo).map(x=>x.cuota));if(!q)return '<td>-</td>';
-      const pr=esp==null?null:tipo==='over'?masDe(esp,lin):1-masDe(esp,Math.ceil(lin)-1);
-      return `<td><b style="${pr!=null&&pr*q>1?'color:var(--g)':''}">${q.toFixed(2)}</b>${pr==null?'':`<br><small>${Math.round(pr*100)} %</small>`}</td>`};
-    return `<div class="card w" style="padding:18px"><h2>${titulo}</h2>${lineas.length?`<table><tr><th>Línea</th><th>Más de</th><th>Menos de</th></tr>${lineas.map(x=>`<tr><td>${x}</td>${celda(x,'over')}${celda(x,'under')}</tr>`).join('')}</table>`:'<small>Bet365 no ha enviado cuotas de esto.</small>'}</div>`}).join('')}</div>
-<p><small>Debajo de cada cuota, la probabilidad estimada. En líneas sin decimales, sacar justo esa cifra no gana. En verde si la cuota supera a la justa; no garantiza nada.</small></p>`;
+// Cuotas Bet365 de cada equipo, con el mismo formato compacto que las del total
+function cuotasEquipos(p,k){
+  if(k==='fueras'||k==='faltas'||!p.cuotas?.bet365||(p.cuotas.od&&!(p.cuotas.odv>=4)))return '';
+  const a=per(p.local.est),b=per(p.visitante.est);
+  return [['l',p.local.nombre],['v',p.visitante.nombre]].map(([lado,nombre])=>{
+    const L=(p.porEquipo||[]).filter(x=>x.g===k&&x.lado===lado&&x.linea%1===.5);
+    let esp=null;if(k==='gf'&&p.xg)esp=p.xg[lado==='l'?0:1];else if(a?.[k]&&b?.[k])esp=lado==='l'?(a[k][0]+b[k][1])/2:(b[k][0]+a[k][1])/2;
+    if(!L.length)return `<h2>${nombre}</h2><p><small>Sin cuotas de Bet365 de esta estadística.</small></p>`;
+    const columna=(titulo,tipo,texto)=>{
+      const filas=L.filter(x=>x.tipo===tipo).sort((x,y)=>Math.abs(x.linea-(esp??x.linea))-Math.abs(y.linea-(esp??y.linea))).slice(0,4).sort((x,y)=>x.linea-y.linea);
+      return `<div><h2>${titulo}</h2><div class="card w" style="margin-bottom:20px"><table><tr><th>Línea</th><th>Prob.</th><th>Justa</th><th>Bet365</th></tr>${filas.map(x=>{
+        const pr=esp==null?null:tipo==='over'?masDe(esp,x.linea):1-masDe(esp,x.linea);
+        return `<tr><td>${texto} ${x.linea}</td><td>${pr==null?'-':pinto(pr,pr,Math.round(pr*100)+' %')}</td><td>${pr>.01?(1/pr).toFixed(2):'-'}</td><td>${x.cuota.toFixed(2)}</td></tr>`}).join('')||'<tr><td>-</td></tr>'}</table></div></div>`};
+    return `<h2>${nombre}${esp==null?'':' · ESPERADO '+esp.toFixed(1)}</h2><div class="grid">${columna('OVER','over','Más de')}${columna('UNDER','under','Menos de')}</div>`;
+  }).join('');
 }
 function seccion(p,k){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),f=x=>x==null?'-':(+x).toFixed(2);
@@ -161,7 +159,7 @@ function seccion(p,k){
     filas=[['Promedio a favor',x?.[0],y?.[0]],['Promedio en contra',x?.[1],y?.[1]]];
   }
   const tabla=(cab,cuerpo)=>`<div class="card w" style="margin-bottom:20px"><table><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr>${cuerpo}</table></div>`;
-  let html=cuotasBet365(p,k)+`<h2>${nombre.toUpperCase()}: PROMEDIO Y ESPERADO</h2>`+tabla(['',A.nombre,B.nombre],filas.map(([t,x,y])=>`<tr><td>${t}</td>${[x,y].map(v=>`<td>${pinto(v,k==='fueras'?escala(v,D.partidos.flatMap(q=>[q.local.espn?.fueras,q.visitante.espn?.fueras])):deEquipos(v,k,t.includes('contra')?1:0),f(v))}</td>`).join('')}</tr>`).join('')+`<tr><td><b>Esperado en este partido</b></td><td><b>${f(ea)}</b></td><td><b>${f(eb)}</b></td></tr>`);
+  let html=`<h2>${nombre.toUpperCase()}: PROMEDIO Y ESPERADO</h2>`+tabla(['',A.nombre,B.nombre],filas.map(([t,x,y])=>`<tr><td>${t}</td>${[x,y].map(v=>`<td>${pinto(v,k==='fueras'?escala(v,D.partidos.flatMap(q=>[q.local.espn?.fueras,q.visitante.espn?.fueras])):deEquipos(v,k,t.includes('contra')?1:0),f(v))}</td>`).join('')}</tr>`).join('')+`<tr><td><b>Esperado en este partido</b></td><td><b>${f(ea)}</b></td><td><b>${f(eb)}</b></td></tr>`);
   if(ea!=null&&eb!=null){
     const L=ea+eb,ini=Math.max(.5,Math.floor(L)-1.5),cuota=(casa,tipo,lin)=>{
       const c=casa==='b'?p.cuotas:p.winamax,lista=casa==='b'?p.extra:c?.extra;
@@ -171,6 +169,7 @@ function seccion(p,k){
     const columna=(titulo,tipo,t)=>`<div>${`<h2>${titulo}</h2>`+tabla(['Línea','Prob.','Justa','Bet365','Winamax'],[0,1,2,3].map(n=>{const lin=ini+n,pr=tipo==='over'?masDe(L,lin):1-masDe(L,lin);return `<tr><td>${t} ${lin}</td><td>${pinto(pr,pr,Math.round(pr*100)+' %')}</td><td>${pr>.01?(1/pr).toFixed(2):'-'}</td><td>${cuota('b',tipo,lin)}</td><td>${cuota('w',tipo,lin)}</td></tr>`}).join(''))}</div>`;
     html+=`<h2>TOTAL ESPERADO ${L.toFixed(1)}</h2><div class="grid">${columna('OVER','over','Más de')}${columna('UNDER','under','Menos de')}</div>`;
   }
+  html+=cuotasEquipos(p,k);
   if(k==='faltas')return html+faltasJugador(p);
   const i={gf:5,tiros:3,puerta:4,faltas:0,amarillas:7,fueras:2}[k];
   if(i!=null){
@@ -331,7 +330,7 @@ setInterval(()=>{if(D&&vista==='h')directo()},60000);
 let manual={};try{manual=JSON.parse(localStorage.getItem('cuotas'))||{}}catch(e){}
 const claveC=(id,s)=>[id,s.k,s.lado||'',s.tipo,s.lin].join('|');
 const cuotaDe=(id,s)=>manual[claveC(id,s)]??s.cuota;
-const campo=(id,s)=>`<input class="cm" ${globalThis.esAdmin?'':'disabled'} type="number" step="0.01" min="1" data-mc="${claveC(id,s)}" value="${cuotaDe(id,s)??''}" placeholder="cuota" aria-label="Cuota de ${s.txt}">`;
+const campo=(id,s)=>`<input class="cm" ${globalThis.esAdmin?'':'disabled'} type="number" step="0.01" min="1" data-mc="${claveC(id,s)}" value="${cuotaDe(id,s)?(+cuotaDe(id,s)).toFixed(2):''}" placeholder="cuota" aria-label="Cuota de ${s.txt}">`;
 document.addEventListener?.('change',e=>{
   const k=e.target.dataset?.mc;if(!k)return;
   window.guardarCuota?.(k,+e.target.value);
