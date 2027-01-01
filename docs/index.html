@@ -509,6 +509,17 @@ function pinta(){
   $('v').innerHTML=`<small>Media por partido: a favor / en contra. Pulsa una columna para ordenar.</small><div class="w"><table><tr><th>Equipo</th>${M.map(([k,t],i)=>`<th data-o="${i}">${t}${i===orden?' ↓':''}</th>`).join('')}</tr>${L.map(e=>`<tr class="ver" data-e="${e.liga}|${e.nombre}"><td>${esc(e)}${e.nombre}</td>${M.map(([k])=>`<td>${e[k]?e[k].map((v,i)=>pinto(v,deEquipos(v,k,i))).join(' / '):'-'}</td>`).join('')}</tr>`).join('')}</table></div>`;
   document.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{orden=+e.dataset.o;pinta()});abrir();
 }
+// cada 3 minutos se comprueba si hay datos nuevos, sin recargar la página
+let ultimo=null;
+setInterval(async()=>{
+  if(!D||document.hidden)return;
+  try{
+    const r=await fetch('data.json',{cache:'no-cache'});if(!r.ok)return;const t=await r.text();
+    if(t===ultimo)return;ultimo=t;D=JSON.parse(t);
+    if(sel)sel=D.partidos.find(p=>p.id===sel.id)||sel;
+    if(document.activeElement?.tagName!=='INPUT')pinta();
+  }catch(e){}
+},18e4);
 onpopstate=()=>{det=null;sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
 
