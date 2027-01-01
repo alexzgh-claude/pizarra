@@ -15,11 +15,16 @@ const pal=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z
 const igual=(a,b)=>pal(a).some(x=>pal(b).some(y=>x.startsWith(y.slice(0,5))||y.startsWith(x.slice(0,5))));
 if(KEY) try{
   const D=leer('docs/data.json'), C=leer('docs/od.json',{t:0,partidos:[]}), ahora=Date.now();
-  if(ahora-C.t>6*36e5||!C.partidos.length){ // lista de partidos: cada 6 horas
+  if(ahora-C.t>6*36e5||!C.partidos.some(f=>Date.parse(f.t)>ahora)){ // lista de partidos: cada 6 horas
     const comps=(await get('competitions')).data, lista=[];
     for(const [liga,re] of Object.entries(LIGAS)){
       const c=comps.find(x=>re.test(x.name)); if(!c){const pais=(liga==='Champions League'?'champions':re.source.slice(1).split(' ')[0]);console.log('OddsDirect: no encuentro',liga,'| parecidas:',comps.filter(x=>x.name.toLowerCase().includes(pais)).map(x=>x.name).slice(0,12).join('; ')||'ninguna','| total',comps.length);continue}
-      for(const f of (await get(`fixtures?competition_id=${c.id}&limit=100`)).data) lista.push({id:f.fixture_id,liga,h:f.home_team.name,a:f.away_team.name,t:f.kickoff});
+      let cursor='';
+      for(let pag=0;pag<5;pag++){
+        const r=await get(`fixtures?competition_id=${c.id}&status=scheduled&limit=500${cursor?'&cursor='+encodeURIComponent(cursor):''}`);
+        for(const f of r.data) if(Date.parse(f.kickoff)>ahora) lista.push({id:f.fixture_id,liga,h:f.home_team.name,a:f.away_team.name,t:f.kickoff});
+        cursor=r.meta?.next_cursor; if(!cursor) break;
+      }
     }
     C.t=ahora; C.partidos=lista;
   }
