@@ -139,12 +139,12 @@ function cuotasBet365(p,k){
     [p.local.nombre,(c&&p.porEquipo||[]).filter(x=>x.g===k&&x.lado==='l'),l],[p.visitante.nombre,(c&&p.porEquipo||[]).filter(x=>x.g===k&&x.lado==='v'),v]];
   if(k==='gf'&&c)for(const [tipo,q] of [['over',c.mas],['under',c.menos]])if(q&&!grupos[0][1].some(x=>x.linea===2.5&&x.tipo===tipo))grupos[0][1]=[...grupos[0][1],{tipo,linea:2.5,cuota:q}];
   return `<h2>Cuotas Bet365</h2><div class="grid">${grupos.map(([titulo,L,esp])=>{
-    const lineas=[...new Set(L.filter(x=>x.linea%1===.5).map(x=>x.linea))].sort((x,y)=>x-y);
+    const lineas=[...new Set(L.map(x=>x.linea))].sort((x,y)=>x-y);
     const celda=(lin,tipo)=>{const q=Math.max(0,...L.filter(x=>x.linea===lin&&x.tipo===tipo).map(x=>x.cuota));if(!q)return '<td>-</td>';
-      const pr=esp==null?null:tipo==='over'?masDe(esp,lin):1-masDe(esp,lin);
+      const pr=esp==null?null:tipo==='over'?masDe(esp,lin):1-masDe(esp,Math.ceil(lin)-1);
       return `<td><b style="${pr!=null&&pr*q>1?'color:var(--g)':''}">${q.toFixed(2)}</b>${pr==null?'':`<br><small>${Math.round(pr*100)} %</small>`}</td>`};
     return `<div class="card w" style="padding:18px"><h2>${titulo}</h2>${lineas.length?`<table><tr><th>Línea</th><th>Más de</th><th>Menos de</th></tr>${lineas.map(x=>`<tr><td>${x}</td>${celda(x,'over')}${celda(x,'under')}</tr>`).join('')}</table>`:'<small>Bet365 no ha enviado cuotas de esto.</small>'}</div>`}).join('')}</div>
-<p><small>Debajo de cada cuota, la probabilidad estimada. En verde si la cuota supera a la justa; no garantiza nada.</small></p>`;
+<p><small>Debajo de cada cuota, la probabilidad estimada. En líneas sin decimales, sacar justo esa cifra no gana. En verde si la cuota supera a la justa; no garantiza nada.</small></p>`;
 }
 function seccion(p,k){
   const A=p.local,B=p.visitante,a=per(A.est),b=per(B.est),f=x=>x==null?'-':(+x).toFixed(2);
