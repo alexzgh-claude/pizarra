@@ -77,13 +77,25 @@ window.guardarCuota=async(clave,v)=>{
   if(r.error)return alert(r.error.message);
   manual[clave]=v;resumenHist();
 };
+window.corregirResultado=async(clave,ok)=>{
+  if(!window.esAdmin)return;
+  const nuevo=ok?'fallada':'acertada';
+  const motivo=prompt(`Marcar como ${nuevo}. Motivo (mínimo 5 letras):`,'Resultado comprobado');
+  if(!motivo)return;
+  const r=await sb.from('correcciones').insert({prediccion:clave,campo:'resultado',anterior:ok?'acertada':'fallada',nuevo,motivo});
+  if(r.error)return alert(r.error.message);
+  corregidos[clave]=nuevo;resumenHist();pinta();
+};
 async function publicas(){
+  const c=await sb.rpc('resultados_corregidos');
+  if(!c.error)corregidos=Object.fromEntries((c.data||[]).map(x=>[x.prediccion,x.nuevo]));
   const r=await sb.rpc('cuotas_corregidas');if(r.error)return;
   manual=Object.fromEntries((r.data||[]).map(x=>[x.prediccion,+x.nuevo]));
 }
 async function sesion(s){
   yo=s?.user||null;perfil=yo?(await sb.from('perfiles').select().eq('id',yo.id).single()).data:null;
   window.esAdmin=perfil?.rol==='admin';pintaBarra();
+  const ctl=document.querySelector('[data-v="a"]');if(ctl)ctl.hidden=!window.esAdmin;
   let locales={};try{locales=JSON.parse(localStorage.getItem('cuotas'))||{}}catch(e){}
   await publicas();
   // las cuotas que ya habías escrito en este navegador se suben una sola vez
