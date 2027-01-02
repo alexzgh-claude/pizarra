@@ -342,10 +342,14 @@ function bankTop1(dinero){
   const r=Object.values(T1).filter(x=>x.ok!=null),pend=Object.keys(T1).length-r.length;
   return `<div style="margin-top:12px"><b>★ Top 1: ${r.filter(x=>x.ok).length} acertados de ${r.length}</b>${pend?` <small>· ${pend} pendientes</small>`:''}<br>${r.length?dinero(r):''}</div>`;
 }
+// Resultados corregidos por el administrador: mandan sobre el calculado
+let corregidos={};
+const corregida=(id,s)=>{const c=corregidos[claveC(id,s)];return c==null?s:{...s,ok:c==='acertada',fin:true,corr:true}};
 // Recuadro superior: apuestas de interés terminadas, 1 € en cada una
 function resumenHist(){
   const r=[];
   for(const [id,x] of Object.entries(I)) for(const s of x.ap){
+    if(corregidos[claveC(id,s)]!=null){r.push({...corregida(id,s),cuota:cuotaDe(id,s)});continue}
     if(s.ok!=null){r.push({...s,cuota:cuotaDe(id,s)});continue}
     const v=vivo[id];if(v?.estado!=='post')continue;
     const total=(s.lado?v[s.lado]:v)?.[s.k];if(total!=null)r.push({...s,cuota:cuotaDe(id,s),ok:s.tipo==='over'?total>s.lin:total<s.lin});
@@ -367,11 +371,11 @@ function historial(l,q){
       const total=(s.lado?v?.[s.lado]:v)?.[s.k];if(total==null)return {...s,total:null};
       return {...s,total,fin:v.estado==='post',ok:v.estado==='post'?(s.tipo==='over'?total>s.lin:total<s.lin):null};
     });
-    return {...x,id,ap,enJuego:v?.estado==='in',marcador:v?.marcador,fin:x.hecho||v?.estado==='post'};
+    return {...x,id,ap:ap.map(s=>corregida(id,s)),enJuego:v?.estado==='in',marcador:v?.marcador,fin:x.hecho||v?.estado==='post'};
   }).filter(x=>x.enJuego||x.fin).sort((a,b)=>b.enJuego-a.enJuego||b.fecha.localeCompare(a.fecha));
   const res=filas.flatMap(x=>x.ap).filter(s=>s.fin&&s.ok!=null),ok=res.filter(s=>s.ok).length;
   return `<h2>APUESTAS DE INTERÉS${res.length?` · ${ok} de ${res.length} (${Math.round(ok/res.length*100)} %)`:''}</h2><button id="solo" class="${solo?'on':''}">Solo acertadas</button>
-<div class="grid" style="margin-top:16px">${filas.slice(0,200).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?(globalThis.esAdmin?'Tuya':'Ajustada'):s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
+<div class="grid" style="margin-top:16px">${filas.slice(0,200).map(x=>`<div class="card"><small>${x.enJuego?'<b style="color:#f87171">● EN DIRECTO</b>':'Finalizado'} · ${x.liga} · ${new Date(x.fecha).toLocaleDateString('es-ES')}</small><div><b>${x.partido}</b> ${x.marcador||''}</div>${x.ap.filter(s=>!solo||s.ok).map(s=>`<div class="row">${globalThis.esAdmin&&s.fin&&s.ok!=null?`<button title="Corregir resultado" data-fix="${claveC(x.id,s)}" data-ok="${s.ok?1:0}" style="padding:0;border:0">${icono(s.ok)}</button>`:icono(s.fin&&s.ok!=null?s.ok:null)}<span style="flex:1">${s.txt}<br><small>${s.corr?'corregida':s.total==null?'sin dato':(s.fin?'salió ':'va ')+s.total}</small></span><span class="cuota"><small>${manual[claveC(x.id,s)]?(globalThis.esAdmin?'Tuya':'Ajustada'):s.cuota?'Bet365':'Escríbela'}</small>${campo(x.id,s)}</span></div>`).join('')||'<small>Ninguna acertada.</small>'}</div>`).join('')||'<p>No hay partidos en juego ni finalizados todavía.</p>'}</div>`;
 }
 // Ficha de equipo o jugador con gráfico partido a partido
 let det=null,dk=null,dn=10,dl=null;
@@ -499,7 +503,7 @@ function pinta(){
     const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card partido" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small style="display:block">${p.cuotas?.bet365?'Bet365'+(p.cuotas.hora?' · '+new Date(p.cuotas.hora).toLocaleString('es-ES',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):''):p.op?'Sin cuotas de Bet365':'Aún no localizado en OddsPapi'}</small><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b style="text-align:right">${p.visitante.nombre} ${esc(p.visitante)}</b></div>${p.p?`<div class="bar">${p.p.map(v=>`<i style="width:${v}%"></i>`).join('')}</div><div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div>`:''}</button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
     document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
-  if(vista==='h'){directo();$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};return}
+  if(vista==='h'){directo();$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};document.querySelectorAll('[data-fix]').forEach(e=>e.onclick=()=>window.corregirResultado?.(e.dataset.fix,e.dataset.ok==='1'));return}
   if(vista==='o'){$('v').innerHTML=valor(l,q);document.querySelectorAll('[data-fv]').forEach(s=>s.onchange=()=>{fv[s.dataset.fv]=s.value;pinta()});return}
   if(vista==='s'){$('v').innerHTML=stakazos(l,q,vista==='x');return}
   if(vista==='j'){$('v').innerHTML=jugadores(l,q);document.querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{oj=+e.dataset.j;pinta()});abrir();return}
@@ -539,4 +543,4 @@ Promise.all(['data.json','historial.json'].map(f=>fetch(f,{cache:'no-cache'}).th
 }).catch(()=>$('u').textContent='No se han podido cargar los datos. Revisa la pestaña Actions en GitHub.');
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="cuenta.js?v=4"></script>
+<script src="cuenta.js?v=5"></script>
