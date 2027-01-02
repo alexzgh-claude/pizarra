@@ -292,3 +292,4 @@ try{
   fs.writeFileSync('docs/top1.json',JSON.stringify(H)); fs.writeFileSync('docs/data.json',JSON.stringify(D));
 }catch(e){console.log('Top 1:',e.message)}
 try{await import('./valor.mjs')}catch(e){console.log('Valor:',e.message)}
+try{await import('./resolver.mjs')}catch(e){console.log('Resolver:',e.message)}
