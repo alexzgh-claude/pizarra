@@ -500,7 +500,7 @@ function pinta(){
     if(o){det={tipo:'e',o};dk=null;dl=null;pinta();scrollTo(0,0)}else b.querySelector('small').textContent='Sin estadísticas todavía';
   });document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;pinta()});return}
   if(vista==='p'){
-    const L=D.partidos.filter(p=>(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
+    const L=D.partidos.filter(p=>Date.parse(p.fecha)>Date.now()&&(!l||p.liga===l)&&(!d||new Date(p.fecha).toLocaleDateString('sv')===d)&&(p.local.nombre+' '+p.visitante.nombre).toLowerCase().includes(q));
     $('v').innerHTML=`<div class="grid">${L.map(p=>`<button class="card partido" data-i="${D.partidos.indexOf(p)}">${mejor(p,p.cuotas||{},p.extra)?'<small style="color:var(--g);float:right">★ valor</small>':''}<small style="display:block">${p.cuotas?.bet365?'Bet365'+(p.cuotas.hora?' · '+new Date(p.cuotas.hora).toLocaleString('es-ES',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):''):p.op?'Sin cuotas de Bet365':'Aún no localizado en OddsPapi'}</small><small>${p.liga} · ${new Date(p.fecha).toLocaleString('es-ES',{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small><div class="row"><b>${esc(p.local)}${p.local.nombre}</b><b style="text-align:right">${p.visitante.nombre} ${esc(p.visitante)}</b></div>${p.p?`<div class="bar">${p.p.map(v=>`<i style="width:${v}%"></i>`).join('')}</div><div class="row"><small>${p.p[0]} %</small><small>${p.p[1]} %</small><small>${p.p[2]} %</small></div>`:''}</button>`).join('')||'<p>No hay partidos con estos filtros.</p>'}</div>`;
     document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{tab='r';sel=D.partidos[e.dataset.i];history.pushState({},'','#partido');pinta();scrollTo(0,0)});return}
   if(vista==='h'){directo();$('v').innerHTML=historial(l,q);const b=$('solo');if(b)b.onclick=()=>{solo=!solo;pinta()};document.querySelectorAll('[data-fix]').forEach(e=>e.onclick=()=>window.corregirResultado?.(e.dataset.fix,e.dataset.ok==='1'));return}
@@ -523,6 +523,8 @@ setInterval(async()=>{
     if(document.activeElement?.tagName!=='INPUT')pinta();
   }catch(e){}
 },18e4);
+// quitar de la lista los partidos que van empezando, sin recargar
+setInterval(()=>{if(D&&vista==='p'&&!sel&&!det&&!document.hidden&&document.activeElement?.tagName!=='INPUT')pinta()},6e4);
 onpopstate=()=>{det=null;sel=null;if(D)pinta()};
 if(location.hash==='#partido')history.replaceState({},'',location.pathname);
 
